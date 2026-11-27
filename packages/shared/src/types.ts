@@ -222,6 +222,20 @@ export interface EditorialBoardMember {
   bio?: string;
   email?: string;
   linkedinUrl?: string;
+  /** Academic profile links (all optional) */
+  institutionalProfileUrl?: string;
+  googleScholarUrl?: string;
+  scopusUrl?: string;
+  /** Full ORCID URL or bare iD (0000-0000-0000-0000) */
+  orcid?: string;
+  /** Comma or newline separated list of research interests */
+  researchInterests?: string;
+  /** One entry per line */
+  publications?: string;
+  /** One entry per line */
+  awards?: string;
+  /** One entry per line */
+  memberships?: string;
   role: BoardRole;
   displayOrder: number;
   isActive: boolean;

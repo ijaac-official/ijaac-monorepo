@@ -129,6 +129,56 @@ export async function deleteReviewer(id: string): Promise<void> {
  * Idempotent: if a reviewer already exists for this member (same source id or
  * same email) it is approved/activated and returned instead of duplicated.
  */
+/**
+ * Profile fields a reviewer created from an editorial board member takes from
+ * that member. The board member is the source of truth for these.
+ */
+export function boardProfileFields(member: EditorialBoardMember): Partial<Reviewer> {
+  const clean = (v?: string) => (v && v.trim() ? v.trim() : undefined);
+  const designation = [member.designation, member.department].map(clean).filter(Boolean).join(", ");
+  return {
+    name: member.name,
+    designation: designation || undefined,
+    affiliation: clean(member.affiliation),
+    country: clean(member.country),
+    photoUrl: member.photoUrl,
+    bio: clean(member.bio),
+    linkedinUrl: clean(member.linkedinUrl),
+    qualification: clean(member.qualification),
+    // Email is not synced: review invitations go to the reviewer's own address,
+    // which may differ from the board contact email. It is copied once on promote.
+  };
+}
+
+function withBoardProfile(r: Reviewer, member: EditorialBoardMember, now: string): Reviewer {
+  const specialization = member.specialization?.trim();
+  return {
+    ...r,
+    ...boardProfileFields(member),
+    areasOfInterest: r.areasOfInterest?.length ? r.areasOfInterest : specialization ? [specialization] : [],
+    updatedAt: now,
+  };
+}
+
+/**
+ * Copies the board member's latest details onto any reviewer profile created
+ * from them. Returns how many reviewer records were updated.
+ */
+export async function syncReviewerFromBoardMember(member: EditorialBoardMember): Promise<number> {
+  const now = new Date().toISOString();
+  let count = 0;
+  await updateCollection<Reviewer>(COLLECTION, (items) => {
+    count = 0;
+    if (!items.some((r) => r.sourceBoardMemberId === member.id)) return items;
+    return items.map((r) => {
+      if (r.sourceBoardMemberId !== member.id) return r;
+      count++;
+      return withBoardProfile(r, member, now);
+    });
+  });
+  return count;
+}
+
 export async function promoteBoardMemberToReviewer(
   member: EditorialBoardMember
 ): Promise<{ reviewer: Reviewer; created: boolean }> {
@@ -142,7 +192,7 @@ export async function promoteBoardMemberToReviewer(
     );
     if (existing) {
       const updated: Reviewer = {
-        ...existing,
+        ...withBoardProfile(existing, member, now),
         status: "APPROVED",
         isActive: true,
         approvedAt: existing.approvedAt ?? now,
@@ -153,16 +203,12 @@ export async function promoteBoardMemberToReviewer(
       return items.map((r) => (r.id === existing.id ? updated : r));
     }
     const record: Reviewer = {
+      ...boardProfileFields(member),
       id: randomUUID(),
       name: member.name,
-      designation: member.designation,
-      affiliation: member.affiliation,
-      country: member.country,
       photoUrl: member.photoUrl,
-      bio: member.bio,
       email: email || undefined,
-      linkedinUrl: member.linkedinUrl,
-      areasOfInterest: [],
+      areasOfInterest: member.specialization?.trim() ? [member.specialization.trim()] : [],
       displayOrder: member.displayOrder ?? 0,
       isActive: true,
       status: "APPROVED",

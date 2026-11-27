@@ -91,6 +91,19 @@ export const editorialBoardInputSchema = z.object({
   bio: z.string().optional(),
   email: z.string().email().optional(),
   linkedinUrl: z.string().url().optional().or(z.literal("")),
+  institutionalProfileUrl: z.string().trim().url("Enter a full link starting with https://").optional().or(z.literal("")),
+  googleScholarUrl: z.string().trim().url("Enter a full link starting with https://").optional().or(z.literal("")),
+  scopusUrl: z.string().trim().url("Enter a full link starting with https://").optional().or(z.literal("")),
+  orcid: z
+    .string()
+    .trim()
+    .regex(/^(https?:\/\/(www\.)?orcid\.org\/)?\d{4}-\d{4}-\d{4}-\d{3}[\dXx]\/?$/, "Enter an ORCID iD like 0000-0002-1825-0097 or its orcid.org link")
+    .optional()
+    .or(z.literal("")),
+  researchInterests: z.string().trim().max(2000).optional(),
+  publications: z.string().trim().max(20000).optional(),
+  awards: z.string().trim().max(10000).optional(),
+  memberships: z.string().trim().max(10000).optional(),
   role: z.enum(["EDITOR_IN_CHIEF", "ASSOCIATE_EDITOR", "MEMBER", "ADVISORY_BOARD"]),
   displayOrder: z.number().int().optional(),
   isActive: z.boolean().optional(),

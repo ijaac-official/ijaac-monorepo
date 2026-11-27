@@ -33,6 +33,20 @@ import { useSnackbar } from "notistack";
 
 const ROLES: BoardRole[] = ["EDITOR_IN_CHIEF", "ASSOCIATE_EDITOR", "MEMBER", "ADVISORY_BOARD"];
 
+const URL_HINT = "Enter the full link starting with https://";
+const badUrl = (v: string) => {
+  const t = v.trim();
+  if (!t) return false;
+  try {
+    const u = new URL(t);
+    return u.protocol !== "https:" && u.protocol !== "http:";
+  } catch {
+    return true;
+  }
+};
+const badOrcid = (v: string) =>
+  !!v.trim() && !/^(https?:\/\/(www\.)?orcid\.org\/)?\d{4}-\d{4}-\d{4}-\d{3}[\dXx]\/?$/.test(v.trim());
+
 type FormState = {
   id?: string;
   name: string;
@@ -48,6 +62,14 @@ type FormState = {
   bio: string;
   email: string;
   linkedinUrl: string;
+  institutionalProfileUrl: string;
+  googleScholarUrl: string;
+  scopusUrl: string;
+  orcid: string;
+  researchInterests: string;
+  publications: string;
+  awards: string;
+  memberships: string;
   role: BoardRole;
   displayOrder: string;
   isActive: boolean;
@@ -67,6 +89,14 @@ const EMPTY: FormState = {
   bio: "",
   email: "",
   linkedinUrl: "",
+  institutionalProfileUrl: "",
+  googleScholarUrl: "",
+  scopusUrl: "",
+  orcid: "",
+  researchInterests: "",
+  publications: "",
+  awards: "",
+  memberships: "",
   role: "MEMBER",
   displayOrder: "0",
   isActive: true,
@@ -129,6 +159,14 @@ export default function EditorialBoardManager({
       bio: m.bio ?? "",
       email: m.email ?? "",
       linkedinUrl: m.linkedinUrl ?? "",
+      institutionalProfileUrl: m.institutionalProfileUrl ?? "",
+      googleScholarUrl: m.googleScholarUrl ?? "",
+      scopusUrl: m.scopusUrl ?? "",
+      orcid: m.orcid ?? "",
+      researchInterests: m.researchInterests ?? "",
+      publications: m.publications ?? "",
+      awards: m.awards ?? "",
+      memberships: m.memberships ?? "",
       role: m.role,
       displayOrder: String(m.displayOrder),
       isActive: m.isActive,
@@ -147,6 +185,14 @@ export default function EditorialBoardManager({
       enqueueSnackbar("Full address is required", { variant: "error" });
       return;
     }
+    if ([form.institutionalProfileUrl, form.googleScholarUrl, form.scopusUrl, form.linkedinUrl].some(badUrl)) {
+      enqueueSnackbar("Check the profile links - each must be a full https:// link", { variant: "error" });
+      return;
+    }
+    if (badOrcid(form.orcid)) {
+      enqueueSnackbar("ORCID iD looks wrong - use 0000-0000-0000-0000 or the orcid.org link", { variant: "error" });
+      return;
+    }
     setSaving(true);
     const payload = {
       name: form.name.trim(),
@@ -162,6 +208,14 @@ export default function EditorialBoardManager({
       bio: form.bio || undefined,
       email: form.email.trim() || undefined,
       linkedinUrl: form.linkedinUrl.trim() || undefined,
+      institutionalProfileUrl: form.institutionalProfileUrl.trim(),
+      googleScholarUrl: form.googleScholarUrl.trim(),
+      scopusUrl: form.scopusUrl.trim(),
+      orcid: form.orcid.trim(),
+      researchInterests: form.researchInterests.trim(),
+      publications: form.publications.trim(),
+      awards: form.awards.trim(),
+      memberships: form.memberships.trim(),
       role: form.role,
       displayOrder: Number(form.displayOrder) || 0,
       isActive: form.isActive,
@@ -178,7 +232,15 @@ export default function EditorialBoardManager({
         const first = fieldErrors && Object.entries(fieldErrors)[0];
         throw new Error(first ? `${first[0]}: ${first[1][0]}` : "Save failed");
       }
-      enqueueSnackbar(form.id ? "Board member updated" : "Board member added", { variant: "success" });
+      const saved = await res.json().catch(() => null);
+      enqueueSnackbar(
+        form.id
+          ? saved?.reviewersSynced
+            ? "Board member updated - reviewer profile updated too"
+            : "Board member updated"
+          : "Board member added",
+        { variant: "success" }
+      );
       setOpen(false);
       router.refresh();
     } catch (err) {
@@ -322,13 +384,61 @@ export default function EditorialBoardManager({
               <TextField label="Country" value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} fullWidth />
               <TextField label="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} fullWidth />
             </Stack>
+            <Typography variant="overline" color="text.secondary" sx={{ mb: -1 }}>
+              Academic Profiles
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ mt: -1 }}>
+              Optional. Each link filled here shows as a button on the member&apos;s detailed profile.
+            </Typography>
             <TextField
-              label="LinkedIn URL"
-              value={form.linkedinUrl}
-              onChange={(e) => setForm({ ...form, linkedinUrl: e.target.value })}
-              placeholder="https://www.linkedin.com/in/..."
+              label="Institutional Profile URL"
+              value={form.institutionalProfileUrl}
+              onChange={(e) => setForm({ ...form, institutionalProfileUrl: e.target.value })}
+              placeholder="https://university.edu/faculty/..."
+              error={badUrl(form.institutionalProfileUrl)}
+              helperText={badUrl(form.institutionalProfileUrl) ? URL_HINT : undefined}
               fullWidth
             />
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+              <TextField
+                label="Google Scholar URL"
+                value={form.googleScholarUrl}
+                onChange={(e) => setForm({ ...form, googleScholarUrl: e.target.value })}
+                placeholder="https://scholar.google.com/citations?user=..."
+                error={badUrl(form.googleScholarUrl)}
+                helperText={badUrl(form.googleScholarUrl) ? URL_HINT : undefined}
+                fullWidth
+              />
+              <TextField
+                label="Scopus URL"
+                value={form.scopusUrl}
+                onChange={(e) => setForm({ ...form, scopusUrl: e.target.value })}
+                placeholder="https://www.scopus.com/authid/detail.uri?authorId=..."
+                error={badUrl(form.scopusUrl)}
+                helperText={badUrl(form.scopusUrl) ? URL_HINT : undefined}
+                fullWidth
+              />
+            </Stack>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+              <TextField
+                label="ORCID iD"
+                value={form.orcid}
+                onChange={(e) => setForm({ ...form, orcid: e.target.value })}
+                placeholder="0000-0002-1825-0097"
+                error={badOrcid(form.orcid)}
+                helperText={badOrcid(form.orcid) ? "Use the iD (0000-0000-0000-0000) or its orcid.org link" : undefined}
+                fullWidth
+              />
+              <TextField
+                label="LinkedIn URL"
+                value={form.linkedinUrl}
+                onChange={(e) => setForm({ ...form, linkedinUrl: e.target.value })}
+                placeholder="https://www.linkedin.com/in/..."
+                error={badUrl(form.linkedinUrl)}
+                helperText={badUrl(form.linkedinUrl) ? URL_HINT : undefined}
+                fullWidth
+              />
+            </Stack>
             <ImageUploadField
               label="Photo"
               value={form.photoUrl}
@@ -337,6 +447,52 @@ export default function EditorialBoardManager({
               variant="circle"
             />
             <TextField label="Bio (shown in full on the detailed profile)" value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} multiline minRows={4} fullWidth />
+            <Typography variant="overline" color="text.secondary" sx={{ mb: -1 }}>
+              Academic details (optional)
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ mt: -1 }}>
+              Sections left empty are simply not shown on the detailed profile.
+            </Typography>
+            <TextField
+              label="Research Interests"
+              value={form.researchInterests}
+              onChange={(e) => setForm({ ...form, researchInterests: e.target.value })}
+              placeholder="Machine Learning, Federated Learning, Computer Vision"
+              helperText="Separate with commas - each one is shown as a tag"
+              multiline
+              minRows={2}
+              fullWidth
+            />
+            <TextField
+              label="Publications & Research"
+              value={form.publications}
+              onChange={(e) => setForm({ ...form, publications: e.target.value })}
+              placeholder={"One publication or project per line, e.g.\nA. Author, \"Paper title\", Journal Name, vol. 3, 2024."}
+              helperText="One entry per line"
+              multiline
+              minRows={4}
+              fullWidth
+            />
+            <TextField
+              label="Awards & Recognition"
+              value={form.awards}
+              onChange={(e) => setForm({ ...form, awards: e.target.value })}
+              placeholder={"One award per line, e.g.\nBest Paper Award, IEEE Conference, 2023"}
+              helperText="One entry per line"
+              multiline
+              minRows={3}
+              fullWidth
+            />
+            <TextField
+              label="Professional Memberships"
+              value={form.memberships}
+              onChange={(e) => setForm({ ...form, memberships: e.target.value })}
+              placeholder={"One membership per line, e.g.\nSenior Member, IEEE"}
+              helperText="One entry per line"
+              multiline
+              minRows={3}
+              fullWidth
+            />
             <TextField label="Display Order" value={form.displayOrder} onChange={(e) => setForm({ ...form, displayOrder: e.target.value })} fullWidth />
             <FormControlLabel
               control={<Switch checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />}
