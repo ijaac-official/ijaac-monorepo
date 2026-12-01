@@ -294,10 +294,10 @@ export default function ApplicationsBoard({
                     </Typography>
                     <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.5 }}>
                       {r.areasOfInterest.slice(0, 5).map((a) => (
-                        <Chip key={a} label={a} size="small" variant="outlined" sx={{ borderRadius: 999 }} />
+                        <Chip key={a} label={a} size="small" variant="outlined" sx={{ borderRadius: "999px" }} />
                       ))}
                       {r.areasOfInterest.length > 5 && (
-                        <Chip size="small" label={`+${r.areasOfInterest.length - 5}`} sx={{ borderRadius: 999 }} />
+                        <Chip size="small" label={`+${r.areasOfInterest.length - 5}`} sx={{ borderRadius: "999px" }} />
                       )}
                     </Stack>
                     <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1.5 }}>
@@ -397,7 +397,7 @@ export default function ApplicationsBoard({
               </Typography>
               <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75, mt: 0.5, mb: 1 }}>
                 {open.areasOfInterest.map((a) => (
-                  <Chip key={a} label={a} size="small" color="primary" variant="outlined" sx={{ borderRadius: 999 }} />
+                  <Chip key={a} label={a} size="small" color="primary" variant="outlined" sx={{ borderRadius: "999px" }} />
                 ))}
               </Stack>
 

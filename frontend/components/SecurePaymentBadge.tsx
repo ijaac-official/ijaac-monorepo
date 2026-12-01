@@ -14,7 +14,7 @@ export default function SecurePaymentBadge({ tone = "light" }: { tone?: "light" 
         gap: 1,
         px: 1.5,
         py: 0.75,
-        borderRadius: 999,
+        borderRadius: "999px",
         border: "1px solid",
         borderColor: dark ? "rgba(255,255,255,0.35)" : "success.light",
         bgcolor: dark ? "rgba(255,255,255,0.08)" : "rgba(46,125,50,0.06)",

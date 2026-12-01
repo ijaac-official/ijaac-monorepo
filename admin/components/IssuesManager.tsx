@@ -220,7 +220,15 @@ export default function IssuesManager({ initialIssues }: { initialIssues: Issue[
       if (!res.ok) {
         throw new Error(typeof body?.error === "string" ? body.error : "Save failed");
       }
-      enqueueSnackbar(form.id ? "Issue updated" : "Issue created", { variant: "success" });
+      const n = Number(body?.papersUpdated ?? 0);
+      enqueueSnackbar(
+        form.id
+          ? n
+            ? `Issue updated - ${n} paper${n === 1 ? "" : "s"} now show Vol. ${body.volume}, Issue ${body.number}`
+            : "Issue updated"
+          : "Issue created",
+        { variant: "success" }
+      );
       setOpen(false);
       router.refresh();
     } catch (err) {

@@ -78,6 +78,17 @@ export async function getPublicCurrentIssue(): Promise<Issue | null> {
   return current && !current.isHidden ? current : null;
 }
 
+/**
+ * The newest public issue before the current one - i.e. the latest completed
+ * issue. Falls back to null when there is none.
+ */
+export async function getPreviousPublicIssue(): Promise<Issue | null> {
+  const issues = await listPublicIssues();
+  const idx = issues.findIndex((i) => i.isCurrent);
+  if (idx === -1) return null;
+  return issues[idx + 1] ?? null;
+}
+
 /** An issue by id, or null when it does not exist or is hidden. */
 export async function getPublicIssue(id: string): Promise<Issue | null> {
   const issue = await getIssue(id);

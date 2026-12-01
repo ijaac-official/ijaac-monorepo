@@ -8,7 +8,7 @@ import Grid from "@mui/material/Grid";
 import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
 import type { Issue } from "@ijaac/shared";
-import { listPublicIssues } from "@ijaac/data-store";
+import { countPublicPapersByIssue, listPublicIssues } from "@ijaac/data-store";
 import PageHero from "@/components/PageHero";
 import IssueCover from "@/components/IssueCover";
 
@@ -36,7 +36,13 @@ function groupByVolume(issues: Issue[]): { key: string; year: number; volume: st
 }
 
 async function ArchivesContent() {
-  const issues = await listPublicIssues().catch(() => []);
+  const [allIssues, counts] = await Promise.all([
+    listPublicIssues().catch(() => []),
+    countPublicPapersByIssue().catch(() => ({}) as Record<string, number>),
+  ]);
+  // Like other journals, list only issues that exist publicly: the current
+  // issue plus any issue with published articles (not empty future months).
+  const issues = allIssues.filter((i) => i.isCurrent || (counts[i.id] ?? 0) > 0);
   const groups = groupByVolume(issues);
 
   return (
@@ -60,9 +66,13 @@ async function ArchivesContent() {
                   <Typography variant="body2" fontWeight={600} sx={{ mt: 1.25, lineHeight: 1.3 }}>
                     {issue.title ?? `Volume ${issue.volume}, Issue ${issue.number}`}
                   </Typography>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                    Vol. {issue.volume}, Issue {issue.number} - {counts[issue.id] ?? 0} article
+                    {(counts[issue.id] ?? 0) === 1 ? "" : "s"}
+                  </Typography>
                   {issue.isCurrent && (
                     <Typography variant="caption" color="primary" fontWeight={600}>
-                      Current issue
+                      Current issue - in progress
                     </Typography>
                   )}
                 </Grid>

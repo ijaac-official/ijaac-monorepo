@@ -225,7 +225,7 @@ export default async function ReviewerProfilePage({ params }: { params: { id: st
                 </Typography>
                 <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, mt: 1.5 }}>
                   {reviewer.areasOfInterest.map((a) => (
-                    <Chip key={a} label={a} variant="outlined" color="primary" sx={{ borderRadius: 999 }} />
+                    <Chip key={a} label={a} variant="outlined" color="primary" sx={{ borderRadius: "999px" }} />
                   ))}
                 </Stack>
               </Paper>

@@ -17,9 +17,9 @@ import Stack from "@mui/material/Stack";
 import type { Metadata } from "next";
 import {
   countCompletedReviews,
+  getPreviousPublicIssue,
   getPublicCurrentIssue,
   getSiteStats,
-  listPublicationsForMonth,
   listPublicPapers,
   listReviewers,
 } from "@ijaac/data-store";
@@ -121,17 +121,26 @@ function SectionHeadingWithId({ id, title, subtitle }: { id: string; title: stri
 }
 
 async function HomeData() {
-  const [currentIssue, monthlyPublications, publicPapers, reviewers, siteStats, reviewCounts] =
+  const [currentIssue, previousIssue, publicPapers, reviewers, siteStats, reviewCounts] =
     await Promise.all([
       getPublicCurrentIssue().catch(() => null),
-      listPublicationsForMonth().catch(() => []),
+      getPreviousPublicIssue().catch(() => null),
       listPublicPapers().catch(() => []),
       listReviewers({ activeOnly: true }).catch(() => []),
       getSiteStats().catch(() => ({ visits: 0, updatedAt: "" })),
       countCompletedReviews().catch(() => ({}) as Record<string, number>),
     ]);
 
-  const recentPapers = publicPapers.slice(0, 6);
+  // Newest papers across every issue - includes the current issue as it fills up.
+  const recentPapers = publicPapers.slice(0, 8);
+  // "Latest issue" = the most recent completed issue (the one before the
+  // current, still-open issue). In the journal's first month, use the current one.
+  const latestIssue = previousIssue ?? currentIssue;
+  const latestIssuePapers = latestIssue
+    ? publicPapers
+        .filter((p) => p.issueId === latestIssue.id)
+        .sort((a, b) => (a.articleNumber ?? "~").localeCompare(b.articleNumber ?? "~", undefined, { numeric: true }))
+    : [];
   const currentIssuePapers = currentIssue
     ? publicPapers.filter((p) => p.issueId === currentIssue.id).slice(0, 6)
     : [];
@@ -142,7 +151,6 @@ async function HomeData() {
   ).size;
   const papersReviewed = Object.values(reviewCounts).reduce((sum, n) => sum + n, 0);
 
-  const monthLabel = new Date().toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 
   const stats: StatItem[] = [
     { label: "Published Papers", value: publicPapers.length, icon: "papers" },
@@ -172,14 +180,13 @@ async function HomeData() {
                 <Typography variant="h4" component="h2" fontWeight={700} sx={{ mb: 1 }}>
                   {issueLabel(currentIssue)}
                 </Typography>
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ mb: currentIssue.description ? 1.5 : 3 }}
-                >
-                  Volume {currentIssue.volume}, Issue {currentIssue.number}
-                  {currentIssue.year ? ` - ${currentIssue.year}` : ""}
-                </Typography>
+                <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center" sx={{ mb: currentIssue.description ? 1.5 : 3 }}>
+                  <Typography variant="body2" color="text.secondary">
+                    Volume {currentIssue.volume}, Issue {currentIssue.number}
+                    {currentIssue.year ? ` - ${currentIssue.year}` : ""}
+                  </Typography>
+                  <Chip label="In progress - accepting submissions" size="small" color="success" variant="outlined" />
+                </Stack>
                 {currentIssue.description && (
                   <ProseText
                     text={currentIssue.description}
@@ -213,17 +220,36 @@ async function HomeData() {
         </Box>
       )}
 
-      {monthlyPublications.length > 0 && (
+      {latestIssue && latestIssuePapers.length > 0 && (
         <Box sx={{ bgcolor: "background.paper", py: 6 }}>
           <Container maxWidth="lg">
-            <SectionHeading
-              title="This Month's Publications"
-              subtitle={`Papers published in ${monthLabel}`}
-            />
+            <Box
+              sx={{
+                display: "flex",
+                flexDirection: { xs: "column", sm: "row" },
+                alignItems: { xs: "flex-start", sm: "flex-end" },
+                justifyContent: "space-between",
+                gap: 1.5,
+                mb: 3,
+              }}
+            >
+              <Box>
+                <Typography variant="h5" component="h2" fontWeight={600} gutterBottom>
+                  {latestIssue.isCurrent ? "This Month's Publications" : "Latest Issue"}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {issueLabel(latestIssue)} - Volume {latestIssue.volume}, Issue {latestIssue.number} -{" "}
+                  {latestIssuePapers.length} article{latestIssuePapers.length === 1 ? "" : "s"}
+                </Typography>
+              </Box>
+              <Button component={Link} href={`/archives/${latestIssue.id}`} sx={{ flexShrink: 0 }}>
+                View Issue -&gt;
+              </Button>
+            </Box>
           </Container>
           <Box sx={{ maxWidth: 1400, mx: "auto" }}>
-            <Marquee ariaLabel="This month's publications">
-              {monthlyPublications.map((paper) => (
+            <Marquee ariaLabel={`Articles in ${issueLabel(latestIssue)}`}>
+              {latestIssuePapers.map((paper) => (
                 <PaperCard key={paper.id} paper={paper} />
               ))}
             </Marquee>
@@ -236,7 +262,7 @@ async function HomeData() {
           <Container maxWidth="lg">
             <SectionHeading
               title="Recently Published"
-              subtitle="The latest peer-reviewed papers across all issues"
+              subtitle="The newest peer-reviewed papers across all issues, including the current issue"
             />
             <Carousel>
               {recentPapers.map((paper, i) => (

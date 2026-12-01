@@ -94,30 +94,70 @@ export async function listPublicationsForMonth(reference: Date = new Date()): Pr
     .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""));
 }
 
-/** Paginated, newest-published-first listing for the public "All Publications" page. */
+export type PublicationSort = "newest" | "oldest" | "title";
+
+/** Paginated listing for the public "All Publications" page, with issue / year filters. */
 export async function listPublishedPapersPage(options?: {
   offset?: number;
   limit?: number;
   query?: string;
+  issueId?: string;
+  year?: number;
+  sort?: PublicationSort;
 }): Promise<{ items: Submission[]; total: number }> {
   const [items, visible] = await Promise.all([readCollection<Submission>(COLLECTION), publicFilter()]);
-  let published = items
-    .filter(visible)
-    .sort((a, b) => (b.publishedAt ?? b.submittedAt).localeCompare(a.publishedAt ?? a.submittedAt));
+  const when = (s: Submission) => s.publishedAt ?? s.submittedAt;
+  let published = items.filter(visible);
 
-  if (options?.query?.trim()) {
-    published = published.filter((s) => matchesFullText(s, options.query!));
-  }
+  if (options?.issueId) published = published.filter((s) => s.issueId === options.issueId);
+  if (options?.year) published = published.filter((s) => new Date(when(s)).getUTCFullYear() === options.year);
+  if (options?.query?.trim()) published = published.filter((s) => matchesFullText(s, options.query!));
+
+  const sort = options?.sort ?? "newest";
+  published.sort((a, b) =>
+    sort === "title"
+      ? a.title.localeCompare(b.title, undefined, { sensitivity: "base" })
+      : sort === "oldest"
+        ? when(a).localeCompare(when(b))
+        : when(b).localeCompare(when(a))
+  );
 
   const offset = options?.offset ?? 0;
   const limit = options?.limit ?? 10;
   return { items: published.slice(offset, offset + limit), total: published.length };
 }
 
+/** Public paper count per issue id (hidden issues / private papers excluded). */
+export async function countPublicPapersByIssue(): Promise<Record<string, number>> {
+  const [items, visible] = await Promise.all([readCollection<Submission>(COLLECTION), publicFilter()]);
+  const counts: Record<string, number> = {};
+  for (const s of items) if (visible(s) && s.issueId) counts[s.issueId] = (counts[s.issueId] ?? 0) + 1;
+  return counts;
+}
+
 /** True if a Razorpay order has already been attached to a submission - blocks replaying a paid order. */
 export async function isPaymentOrderUsed(orderId: string): Promise<boolean> {
   const items = await readCollection<Submission>(COLLECTION);
   return items.some((s) => s.payment?.orderId === orderId);
+}
+
+/**
+ * Papers keep a copy of their issue's volume and number. When an issue is
+ * renumbered, update every paper in it so all pages show the same label.
+ * Returns how many papers changed.
+ */
+export async function syncSubmissionsIssueLabel(issueId: string, volume: string, number: string): Promise<number> {
+  let changed = 0;
+  await updateCollection<Submission>(COLLECTION, (items) => {
+    changed = 0;
+    const next = items.map((s) => {
+      if (s.issueId !== issueId || (s.volume === volume && s.issueNumber === number)) return s;
+      changed++;
+      return { ...s, volume, issueNumber: number };
+    });
+    return changed ? next : items;
+  });
+  return changed;
 }
 
 /** Published + public papers, newest first (for issue pages, credentials, etc). */

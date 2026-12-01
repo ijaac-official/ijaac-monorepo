@@ -4,14 +4,13 @@ import Box from "@mui/material/Box";
 import Grid from "@mui/material/Grid";
 import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
-import AuthorNames from "@/components/AuthorNames";
-import KeywordChips from "@/components/KeywordChips";
 import Stack from "@mui/material/Stack";
 import Paper from "@mui/material/Paper";
 import Divider from "@mui/material/Divider";
 import Button from "@mui/material/Button";
 import IssueCover from "@/components/IssueCover";
 import ProseText from "@/components/ProseText";
+import ArticleEntry from "@/components/ArticleEntry";
 
 // Kept local (not imported from IssueCover): IssueCover is a client module, and
 // plain functions exported from a client module cannot be called on the server.
@@ -38,12 +37,22 @@ export default function IssueDetailView({
   issue,
   papers,
   showArchiveLink = false,
+  previousIssue,
+  previousCount,
 }: {
   issue: Issue;
   papers: Submission[];
   showArchiveLink?: boolean;
+  previousIssue?: Issue | null;
+  previousCount?: number;
 }) {
   const published = formatDate(issue.publishDate);
+  // Table of contents runs in article-number order (e001, e002, ...), then by date.
+  const sorted = [...papers].sort(
+    (a, b) =>
+      (a.articleNumber ?? "~").localeCompare(b.articleNumber ?? "~", undefined, { numeric: true }) ||
+      (a.publishedAt ?? "").localeCompare(b.publishedAt ?? "")
+  );
 
   return (
     <>
@@ -63,65 +72,80 @@ export default function IssueDetailView({
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 2 }}>
             <Chip label={issuePeriodLabel(issue)} size="small" color="primary" />
             {issue.isCurrent && <Chip label="Current Issue" size="small" color="secondary" />}
+            {issue.isCurrent && <Chip label="In progress - accepting submissions" size="small" variant="outlined" color="success" />}
             <Chip label={`${papers.length} article${papers.length === 1 ? "" : "s"}`} size="small" variant="outlined" />
           </Stack>
-          {published && (
+          {published && !issue.isCurrent && (
             <Typography variant="body2" color="text.secondary" gutterBottom>
               Published {published}
+            </Typography>
+          )}
+          {issue.isCurrent && (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1, maxWidth: "65ch" }}>
+              IJAAC publishes continuously: accepted articles are added to the current issue as soon as they are
+              ready, and the issue closes at the end of the month.
             </Typography>
           )}
           {issue.description && (
             <ProseText text={issue.description} sx={{ mt: 2 }} />
           )}
           {showArchiveLink && (
-            <Button component={Link} href="/archives" variant="outlined" sx={{ mt: 3 }}>
-              Browse all issues
-            </Button>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mt: 3 }}>
+              <Button component={Link} href="/archives" variant="outlined">
+                Browse all issues
+              </Button>
+              {issue.isCurrent && (
+                <Button component={Link} href="/submit-paper" variant="contained">
+                  Submit to this issue
+                </Button>
+              )}
+            </Stack>
           )}
         </Grid>
       </Grid>
 
-      <Typography variant="h5" component="h3" gutterBottom>
-        Articles in this issue
-      </Typography>
-      <Divider sx={{ mb: 2 }} />
+      <Box sx={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: 1, mb: 0.5 }}>
+        <Typography variant="h5" component="h3" fontWeight={700}>
+          Table of Contents
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {papers.length} article{papers.length === 1 ? "" : "s"}
+        </Typography>
+      </Box>
+      <Divider sx={{ borderColor: "secondary.main", borderBottomWidth: 2 }} />
       {papers.length === 0 ? (
-        <Typography color="text.secondary">No articles have been published in this issue yet.</Typography>
+        <Typography color="text.secondary" sx={{ py: 3 }}>
+          {issue.isCurrent
+            ? "Articles accepted for this issue will appear here as soon as they are published."
+            : "No articles have been published in this issue."}
+        </Typography>
       ) : (
-        <Stack spacing={2}>
-          {papers.map((paper) => (
-            <Paper key={paper.id} variant="outlined" sx={{ p: { xs: 2, md: 2.5 }, borderLeft: "3px solid", borderLeftColor: "primary.main" }}>
-              {paper.articleNumber && (
-                <Typography variant="caption" color="text.secondary" fontWeight={600}>
-                  Article {paper.articleNumber}
-                </Typography>
-              )}
-              <Typography variant="subtitle1" fontWeight={600} sx={{ lineHeight: 1.35 }}>
-                <Box
-                  component={Link}
-                  href={`/publications/${paper.id}`}
-                  sx={{
-                    color: "inherit",
-                    textDecoration: "none",
-                    textUnderlineOffset: "0.18em",
-                    transition: "color 0.15s ease",
-                    "&:hover, &:focus-visible": { color: "primary.main", textDecoration: "underline" },
-                  }}
-                >
-                  {paper.title}
-                </Box>
-              </Typography>
-              <Box sx={{ mt: 0.5 }}>
-                <AuthorNames authors={paper.authors} correspondingEmail={paper.correspondingEmail} />
-              </Box>
-              {paper.keywords.length > 0 && (
-                <Box sx={{ mt: 1.5 }}>
-                  <KeywordChips keywords={paper.keywords} max={5} />
-                </Box>
-              )}
-            </Paper>
+        <Box>
+          {sorted.map((paper, i) => (
+            <ArticleEntry key={paper.id} paper={paper} index={i + 1} issue={issue} />
           ))}
-        </Stack>
+        </Box>
+      )}
+
+      {previousIssue && (
+        <Paper
+          variant="outlined"
+          sx={{ mt: 5, p: { xs: 2, md: 2.5 }, display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", justifyContent: "space-between" }}
+        >
+          <Box sx={{ minWidth: 0 }}>
+            <Typography sx={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary" }}>
+              Previous issue
+            </Typography>
+            <Typography fontWeight={600}>
+              {previousIssue.title ?? `Volume ${previousIssue.volume}, Issue ${previousIssue.number}`} - Vol. {previousIssue.volume}, Issue{" "}
+              {previousIssue.number}
+              {previousCount !== undefined ? ` (${previousCount} article${previousCount === 1 ? "" : "s"})` : ""}
+            </Typography>
+          </Box>
+          <Button component={Link} href={`/archives/${encodeURIComponent(previousIssue.id)}`} variant="outlined">
+            View previous issue
+          </Button>
+        </Paper>
       )}
     </>
   );

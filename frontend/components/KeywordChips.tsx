@@ -27,7 +27,7 @@ export default function KeywordChips({
   const hidden = list.length - shown.length;
 
   const chipSx = {
-    borderRadius: 999,
+    borderRadius: "999px",
     borderColor: "primary.main",
     color: "primary.main",
     bgcolor: "transparent",

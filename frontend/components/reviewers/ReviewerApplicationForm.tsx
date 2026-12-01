@@ -440,7 +440,7 @@ export default function ReviewerApplicationForm() {
                     variant="outlined"
                     color="primary"
                     size="small"
-                    sx={{ borderRadius: 999 }}
+                    sx={{ borderRadius: "999px" }}
                     {...rest}
                   />
                 );

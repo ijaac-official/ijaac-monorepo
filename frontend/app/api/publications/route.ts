@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listPublishedPapersPage } from "@ijaac/data-store";
+import { listPublishedPapersPage, type PublicationSort } from "@ijaac/data-store";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +16,13 @@ export async function GET(req: NextRequest) {
   // Matching in the data store is case-insensitive; normalise whitespace here too.
   const query = (params.get("q") ?? "").trim().replace(/\s+/g, " ") || undefined;
 
-  const { items, total } = await listPublishedPapersPage({ offset, limit, query }).catch(() => ({
+  const issueId = params.get("issue")?.trim() || undefined;
+  const yearRaw = Number.parseInt(params.get("year") ?? "", 10);
+  const year = Number.isFinite(yearRaw) && yearRaw > 1900 ? yearRaw : undefined;
+  const sortRaw = params.get("sort");
+  const sort: PublicationSort = sortRaw === "oldest" || sortRaw === "title" ? sortRaw : "newest";
+
+  const { items, total } = await listPublishedPapersPage({ offset, limit, query, issueId, year, sort }).catch(() => ({
     items: [],
     total: 0,
   }));

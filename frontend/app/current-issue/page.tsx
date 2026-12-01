@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import CardGridSkeleton from "@/components/CardGridSkeleton";
 import Container from "@mui/material/Container";
 import Typography from "@mui/material/Typography";
-import { getPublicCurrentIssue, listPublicPapers } from "@ijaac/data-store";
+import { countPublicPapersByIssue, getPreviousPublicIssue, getPublicCurrentIssue, listPublicPapers } from "@ijaac/data-store";
 import PageHero from "@/components/PageHero";
 import IssueDetailView from "../archives/_components/IssueDetailView";
 
@@ -18,13 +18,23 @@ export const revalidate = 0;
 
 async function CurrentIssueContent() {
   const issue = await getPublicCurrentIssue().catch(() => null);
-  const papers = issue ? await listPublicPapers({ issueId: issue.id }).catch(() => []) : [];
+  const [papers, previousIssue, counts] = await Promise.all([
+    issue ? listPublicPapers({ issueId: issue.id }).catch(() => []) : Promise.resolve([]),
+    getPreviousPublicIssue().catch(() => null),
+    countPublicPapersByIssue().catch(() => ({}) as Record<string, number>),
+  ]);
 
   return (
     <>
       <Container maxWidth="lg" sx={{ py: 6 }}>
         {issue ? (
-          <IssueDetailView issue={issue} papers={papers} showArchiveLink />
+          <IssueDetailView
+            issue={issue}
+            papers={papers}
+            showArchiveLink
+            previousIssue={previousIssue}
+            previousCount={previousIssue ? counts[previousIssue.id] ?? 0 : undefined}
+          />
         ) : (
           <Typography color="text.secondary">
             The current issue has not been published yet. Please check back soon.

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { DuplicateIssueError, updateIssue } from "@ijaac/data-store";
+import { DuplicateIssueError, syncSubmissionsIssueLabel, updateIssue } from "@ijaac/data-store";
 import { requireSession } from "@/lib/requireSession";
 
 const issueUpdateSchema = z.object({
@@ -27,7 +27,15 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
   try {
     const issue = await updateIssue(params.id, parsed.data);
-    return NextResponse.json(issue);
+    // Papers store their own copy of volume / issue number - keep them in step.
+    let papersUpdated = 0;
+    if (parsed.data.volume !== undefined || parsed.data.number !== undefined) {
+      papersUpdated = await syncSubmissionsIssueLabel(issue.id, issue.volume, issue.number).catch((err) => {
+        console.error("Paper issue label sync failed", err);
+        return 0;
+      });
+    }
+    return NextResponse.json({ ...issue, papersUpdated });
   } catch (err) {
     if (err instanceof DuplicateIssueError) {
       return NextResponse.json({ error: err.message }, { status: 409 });

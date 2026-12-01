@@ -202,7 +202,7 @@ export default function PersonCard({
                     size="small"
                     variant="outlined"
                     sx={{
-                      borderRadius: 999,
+                      borderRadius: "999px",
                       borderColor: "primary.main",
                       color: "primary.main",
                       fontWeight: 500,
@@ -211,7 +211,7 @@ export default function PersonCard({
                   />
                 ))}
                 {extraTags > 0 && (
-                  <Chip label={`+${extraTags}`} size="small" variant="outlined" sx={{ borderRadius: 999 }} />
+                  <Chip label={`+${extraTags}`} size="small" variant="outlined" sx={{ borderRadius: "999px" }} />
                 )}
               </Box>
             )}
