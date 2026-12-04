@@ -48,6 +48,13 @@ export interface Submission {
   issueId?: string;
 
   publishedFileKey?: string;
+  /**
+   * Camera-ready PDF uploaded by an editor (e.g. when the author sent a Word
+   * file). Used instead of fileKey as the source for typesetting.
+   */
+  finalPdfKey?: string;
+  finalPdfName?: string;
+  finalPdfUploadedAt?: string;
   /** Public S3 key for the final version, set when published - used for Google Scholar indexing */
   publicFileKey?: string;
   publishedAt?: string;

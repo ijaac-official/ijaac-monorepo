@@ -95,7 +95,7 @@ export async function sendCertificateEmail(
   paperTitle: string,
   attachment: CertificateAttachment
 ): Promise<void> {
-  const { subject, html } = certificateEmailTemplate(attachment.authorName, paperTitle, {
+  const { subject, html, text } = certificateEmailTemplate(attachment.authorName, paperTitle, {
     credentialUrl: attachment.credentialUrl,
     credentialLive: attachment.credentialLive,
     paperKind: attachment.paperKind,
@@ -104,8 +104,10 @@ export async function sendCertificateEmail(
   await getTransporter().sendMail({
     from: getFromAddress(),
     to: attachment.authorEmail,
+    replyTo: process.env.EDITOR_NOTIFICATION_EMAIL || process.env.GMAIL_USER || undefined,
     subject,
     html,
+    text,
     attachments: [
       {
         filename: attachment.certificateFileName ?? "certificate-of-publication.pdf",

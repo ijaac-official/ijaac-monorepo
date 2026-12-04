@@ -15,7 +15,7 @@ export function certificateEmailTemplate(
   authorName: string,
   paperTitle: string,
   options: CertificateEmailOptions = {}
-): { subject: string; html: string } {
+): { subject: string; html: string; text: string } {
   const paperLine =
     options.paperKind === "published"
       ? "the final published version of the paper"
@@ -38,14 +38,42 @@ export function certificateEmailTemplate(
        </p>`
     : "";
 
+  const published = options.paperKind === "published";
+  const intro = published
+    ? `Congratulations! Your paper has been published in the International Journal of Applied AI & Computing (IJAAC)${
+        options.issueLabel ? `, ${options.issueLabel}` : ""
+      }:`
+    : `Congratulations! Your paper has been accepted for publication in the International Journal of Applied AI & Computing (IJAAC)${
+        options.issueLabel ? `, ${options.issueLabel}` : ""
+      }:`;
+  // Plain-text alternative: mail with only an HTML part (plus attachments) is
+  // far more likely to be filtered as spam.
+  const text = [
+    `Dear ${authorName},`,
+    "",
+    intro,
+    "",
+    `"${paperTitle}"`,
+    "",
+    `Attached: your personal certificate of publication and ${paperLine}.`,
+    ...(options.credentialUrl ? ["", `Verify your certificate online: ${options.credentialUrl}`] : []),
+    "",
+    "If you have any questions, simply reply to this email.",
+    "",
+    "Regards,",
+    "Editorial Office, IJAAC",
+    "International Journal of Applied AI & Computing - https://www.ijaac.in",
+  ].join("\n");
+
   return {
-    subject: `Your certificate of publication - "${paperTitle}"`,
+    text,
+    subject: published
+      ? `Published in IJAAC: "${paperTitle}" - your certificate of publication`
+      : `Your certificate of publication - "${paperTitle}"`,
     html: emailLayout(
       "Certificate of Publication",
       `<p>Dear ${escapeHtml(authorName)},</p>
-       <p>Congratulations! Your paper has been accepted for publication in the International Journal of Applied AI &amp; Computing (IJAAC)${
-         options.issueLabel ? `, ${escapeHtml(options.issueLabel)}` : ""
-       }:</p>
+       <p>${escapeHtml(intro)}</p>
        <p style="font-weight:bold;">${escapeHtml(paperTitle)}</p>
        <p>Please find attached your personal certificate of publication along with ${paperLine}.</p>
        ${credentialBlock}

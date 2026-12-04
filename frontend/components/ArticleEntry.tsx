@@ -22,6 +22,8 @@ function formatDate(iso?: string): string | undefined {
 
 /** "PDF" / "DOCX" from the stored file name, for the download link label. */
 function fileLabel(paper: Submission): string {
+  // A typeset (or editor-supplied final) PDF is what readers get when present.
+  if (paper.publishedFileKey || paper.finalPdfKey) return "PDF";
   const ext = paper.fileName?.split(".").pop()?.toLowerCase();
   if (ext === "pdf" || paper.fileType === "application/pdf") return "PDF";
   if (ext === "docx" || ext === "doc") return ext.toUpperCase();

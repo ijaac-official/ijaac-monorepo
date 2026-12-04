@@ -74,7 +74,7 @@ export default function DecisionPanel({
       if (!res.ok) throw new Error(await readError(res, "Failed to update submission"));
       const messages: Record<Action, string> = {
         UNDER_REVIEW: "Marked as under review",
-        APPROVED: "Submission approved - authors notified",
+        APPROVED: "Submission approved - author notified (certificates go out when it is published)",
         REJECTED: "Submission rejected - author notified",
         PUBLISHED: "Paper published",
         UNPUBLISH: "Paper unpublished - back to approved",
@@ -84,6 +84,22 @@ export default function DecisionPanel({
       const ts = body?.typesetting;
       if (action === "PUBLISHED" && ts && ts.result === "original") {
         enqueueSnackbar(`Published the original file (typesetting skipped: ${ts.reason ?? ts.result})`, { variant: "warning" });
+      }
+      const certs = body?.certificates as { sent: number; failed: number; skipped: number } | undefined;
+      if (action === "PUBLISHED" && certs) {
+        if (certs.failed > 0) {
+          enqueueSnackbar(
+            `Certificate email failed for ${certs.failed} author(s) - use "Send certificates" to retry`,
+            { variant: "error" }
+          );
+        } else if (certs.sent > 0) {
+          enqueueSnackbar(
+            `Certificate and published PDF emailed to ${certs.sent} author${certs.sent === 1 ? "" : "s"}${
+              certs.skipped ? ` (${certs.skipped} without an email address)` : ""
+            }`,
+            { variant: "success" }
+          );
+        }
       }
       setComment("");
       setConfirm(null);

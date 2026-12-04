@@ -16,6 +16,7 @@ import ReviewerAssignmentPanel from "@/components/ReviewerAssignmentPanel";
 import CertificateSharePanel from "@/components/CertificateSharePanel";
 import SubmissionEditDialog from "@/components/submissions/SubmissionEditDialog";
 import VisibilityToggle from "@/components/submissions/VisibilityToggle";
+import FinalPdfPanel from "@/components/submissions/FinalPdfPanel";
 import { STATUS_COLORS, STATUS_LABELS, issueLabel } from "@/components/submissions/meta";
 
 export const revalidate = 0;
@@ -141,6 +142,13 @@ export default async function SubmissionDetailPage({ params }: { params: { id: s
                 </Button>
               )}
             </Stack>
+            <FinalPdfPanel
+              submissionId={s.id}
+              manuscriptIsPdf={isPdf}
+              finalPdfName={s.finalPdfName}
+              finalPdfUploadedAt={s.finalPdfUploadedAt}
+              status={s.status}
+            />
           </Paper>
 
           <Box sx={{ mb: 3 }}>

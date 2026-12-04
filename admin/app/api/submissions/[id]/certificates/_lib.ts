@@ -145,6 +145,18 @@ export async function loadPaperAttachment(submission: Submission): Promise<Paper
     }
     console.error("Typeset PDF missing or invalid, attaching the original manuscript", submission.id);
   }
+  // An editor-supplied final PDF beats the author's (possibly Word) manuscript.
+  if (submission.finalPdfKey) {
+    const finalPdf = await getObjectBuffer(submission.finalPdfKey).catch(() => null);
+    if (finalPdf && (await inspectPdf(finalPdf)).ok) {
+      return {
+        buffer: finalPdf,
+        fileName: `IJAAC-${safeName(submission.articleNumber ?? submission.id)}.pdf`,
+        contentType: "application/pdf",
+        kind: "published",
+      };
+    }
+  }
   const original = await getObjectBuffer(submission.fileKey).catch(() => null);
   if (!original || original.length === 0) return null;
   const isPdf = hasPdfHeader(original);

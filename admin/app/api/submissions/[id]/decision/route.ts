@@ -1,22 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { decisionSchema, type Issue, type Submission } from "@ijaac/shared";
+import { decisionSchema, type Issue } from "@ijaac/shared";
 import { decideSubmission, getIssue, getSubmission, nextArticleNumber, updateSubmission } from "@ijaac/data-store";
 import { sendSubmissionDecisionEmail } from "@ijaac/email";
-import { getObjectBuffer, putObjectBuffer, S3_PREFIXES } from "@ijaac/aws";
-import { inspectPdf, tryTypesetPdf } from "@ijaac/certificate";
-import { loadLogoPng, sendCertificatesAndPaper, type SendResult } from "../certificates/_lib";
+import { sendCertificatesAndPaper, type SendResult } from "../certificates/_lib";
+import { WORD_FILE_MESSAGE, buildTypesetPublishedPdf, hasPdfSource, type TypesettingReport } from "@/lib/publish";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-interface TypesettingReport {
-  /** "typeset" = journal template applied; "original" = original file is what gets published */
-  result: "typeset" | "original";
-  reason?: string;
-  pageCount?: number;
-}
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions);
@@ -44,6 +37,12 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   let issueNumber: string | undefined;
   let issue: Issue | null = null;
   let typesetting: TypesettingReport | undefined;
+
+  // Papers are only published from a PDF: a Word file cannot carry the
+  // journal masthead/footer, and authors must receive a proper PDF.
+  if (parsed.data.status === "PUBLISHED" && !(await hasPdfSource(existing))) {
+    return NextResponse.json({ error: WORD_FILE_MESSAGE, code: "NEEDS_FINAL_PDF" }, { status: 422 });
+  }
 
   if (parsed.data.status === "PUBLISHED") {
     // Highest existing number + 1 (never reuses a number freed by unpublishing).
@@ -95,12 +94,11 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     });
   }
 
-  // Certificate + paper to every author: always on approval; on publication
-  // only if they were never sent (e.g. papers approved before this feature or
-  // entered by an editor). Resends are manual via /certificates/send.
+  // Certificate + the published (typeset) PDF go to every author when the
+  // paper is published - not at approval, when there is no published paper
+  // yet. Sent once; resends are manual via /certificates/send.
   let certificates: SendResult | undefined;
-  const shouldSendCertificates =
-    parsed.data.status === "APPROVED" || (parsed.data.status === "PUBLISHED" && !updated.certificatesSentAt);
+  const shouldSendCertificates = parsed.data.status === "PUBLISHED" && !updated.certificatesSentAt;
   if (shouldSendCertificates && updated.authors.some((a) => a.email?.trim())) {
     certificates = await sendCertificatesAndPaper(updated, issue).catch((err): SendResult => {
       console.error("Certificate generation/email failed", err);
@@ -112,49 +110,3 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   return NextResponse.json({ ...updated, typesetting, certificates });
 }
 
-async function buildTypesetPublishedPdf(
-  submission: Submission,
-  articleNumber: string,
-  issue: Issue | null
-): Promise<{ key?: string; report: TypesettingReport }> {
-  const original = await getObjectBuffer(submission.fileKey);
-  if (!original || original.length === 0) {
-    return { report: { result: "original", reason: "Original manuscript not found in storage" } };
-  }
-
-  const publishedAt = submission.publishedAt ? new Date(submission.publishedAt) : new Date();
-  const result = await tryTypesetPdf(new Uint8Array(original), {
-    title: submission.title,
-    authors: submission.authors.map((a) => ({
-      name: a.name,
-      affiliation: a.affiliation,
-      email: a.email,
-      isCorresponding: a.isCorresponding,
-    })),
-    abstract: submission.abstract,
-    keywords: submission.keywords,
-    volume: submission.volume,
-    issueNumber: submission.issueNumber,
-    year: issue?.year ?? publishedAt.getUTCFullYear(),
-    month: issue?.month ?? (issue ? undefined : publishedAt.getUTCMonth() + 1),
-    articleNumber,
-    receivedDate: new Date(submission.submittedAt),
-    acceptedDate: submission.decidedAt ? new Date(submission.decidedAt) : undefined,
-    publishedDate: publishedAt,
-    logoPng: await loadLogoPng(),
-  });
-
-  if (!result.ok) {
-    return { report: { result: "original", reason: `${result.code}: ${result.reason}` } };
-  }
-
-  // Belt and braces: never write an empty/invalid PDF to S3.
-  const check = await inspectPdf(result.pdf);
-  if (!check.ok) {
-    return { report: { result: "original", reason: `Typeset output invalid: ${check.reason}` } };
-  }
-
-  const key = `${S3_PREFIXES.published}${submission.id}/typeset.pdf`;
-  await putObjectBuffer(key, Buffer.from(result.pdf), "application/pdf");
-  return { key, report: { result: "typeset", pageCount: check.pageCount } };
-}

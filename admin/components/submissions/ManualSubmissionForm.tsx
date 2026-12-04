@@ -192,9 +192,18 @@ export default function ManualSubmissionForm({ issues }: { issues: Issue[] }) {
           Publishing
         </Typography>
         <Alert severity="info">
-          The paper is saved as Approved and Public with no checkout and no author emails.
-          {publishImmediately ? " It will then be typeset and published into the selected issue." : ""}
+          The paper is saved as Approved and Public with no checkout.
+          {publishImmediately
+            ? " It is then typeset with the journal header and footer, published into the selected issue, and every author is emailed their certificate with the published PDF."
+            : " No emails are sent until you publish it."}
         </Alert>
+        {publishImmediately && file && !/\.pdf$/i.test(file.name) && (
+          <Alert severity="warning">
+            This is a Word file. Papers are published as PDF so the journal header and footer can be added -
+            choose the final PDF above to publish now, or the paper will be saved as Approved and you can upload
+            its final PDF on the next page.
+          </Alert>
+        )}
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2} alignItems={{ sm: "center" }}>
           <FormControlLabel
             control={<Switch checked={publishImmediately} onChange={(e) => setPublishImmediately(e.target.checked)} />}

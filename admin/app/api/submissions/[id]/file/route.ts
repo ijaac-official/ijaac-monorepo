@@ -17,16 +17,27 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   const submission = await getSubmission(params.id);
   if (!submission) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const wantsPublished = req.nextUrl.searchParams.get("version") === "published";
-  const key = wantsPublished && submission.publishedFileKey ? submission.publishedFileKey : submission.fileKey;
-  const isTypeset = key === submission.publishedFileKey;
+  const version = req.nextUrl.searchParams.get("version");
+  const key =
+    version === "published" && submission.publishedFileKey
+      ? submission.publishedFileKey
+      : version === "final" && submission.finalPdfKey
+        ? submission.finalPdfKey
+        : submission.fileKey;
+  // Both the typeset file and the editor's final PDF are always PDFs.
+  const isTypeset = key === submission.publishedFileKey || key === submission.finalPdfKey;
 
   // Stream from S3 (no full in-memory buffer; avoids response-size limits for large manuscripts)
   const object = await getObjectStream(key);
   if (!object) return NextResponse.json({ error: "File not found" }, { status: 404 });
 
   const contentType = isTypeset ? "application/pdf" : submission.fileType;
-  const fileName = isTypeset ? `${submission.articleNumber ?? submission.id}.pdf` : submission.fileName;
+  const fileName =
+    key === submission.finalPdfKey
+      ? submission.finalPdfName ?? `${submission.id}-final.pdf`
+      : isTypeset
+        ? `${submission.articleNumber ?? submission.id}.pdf`
+        : submission.fileName;
   const disposition = contentType === "application/pdf" ? "inline" : "attachment";
 
   return new NextResponse(object.stream, {
