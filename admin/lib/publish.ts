@@ -54,6 +54,7 @@ export async function buildTypesetPublishedPdf(
     acceptedDate: submission.decidedAt ? new Date(submission.decidedAt) : undefined,
     publishedDate: publishedAt,
     logoPng: await loadLogoPng(),
+    usesTemplate: !!submission.usesIjaacTemplate,
   });
 
   if (!result.ok) {

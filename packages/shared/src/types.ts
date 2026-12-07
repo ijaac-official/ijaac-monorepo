@@ -55,6 +55,8 @@ export interface Submission {
   finalPdfKey?: string;
   finalPdfName?: string;
   finalPdfUploadedAt?: string;
+  /** Written in the IJAAC Word template (page-1 masthead space already reserved - no scaling). */
+  usesIjaacTemplate?: boolean;
   /** Public S3 key for the final version, set when published - used for Google Scholar indexing */
   publicFileKey?: string;
   publishedAt?: string;

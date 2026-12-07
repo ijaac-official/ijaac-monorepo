@@ -12,6 +12,7 @@ import JsonLd from "@/components/JsonLd";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { JUSTIFIED_SX, PROSE_SX } from "@/lib/text";
 import { ARTICLE_TYPES, PUBLICATION_FEE_INR } from "@/lib/journal-content";
+import TemplateDownload from "@/components/TemplateDownload";
 
 export const metadata = pageMetadata({
   title: "Author Guidelines - Manuscript Preparation & Submission",
@@ -104,7 +105,7 @@ export default function AuthorGuidelinesPage() {
                   "All co-authors have read and approved the final version and agree to its submission.",
                   "The abstract is 100 to 5,000 characters and you have 3 to 10 keywords ready.",
                   "References follow APA or IEEE style consistently.",
-                  "The manuscript is a single PDF, DOC or DOCX file of 20 MB or less, with figures and tables embedded.",
+                  "The manuscript is prepared in the IJAAC Word template and submitted as a single DOCX or PDF file of 20 MB or less, with figures and tables embedded.",
                   "Declarations on conflicts of interest, funding, data availability and use of AI tools are included.",
                   "You have the corresponding author's email address and mobile number for the submission form.",
                 ]}
@@ -170,16 +171,26 @@ export default function AuthorGuidelinesPage() {
             </Section>
 
             <Section id="formatting" title="Formatting">
+              <P>
+                Prepare your paper in the <b>IJAAC Word template</b>. It sets the page size (A4), margins, fonts
+                and styles for the title, authors, abstract, keywords, headings, captions, equations and
+                references, so your paper keeps its exact layout when it is published.
+              </P>
+              <Box sx={{ my: 2, maxWidth: 560 }}>
+                <TemplateDownload />
+              </Box>
               <Bullets
                 items={[
+                  "Keep the empty space at the top of page 1 - the journal masthead is printed there on publication.",
+                  "Do not add your own headers, footers or page numbers; IJAAC adds them to every page.",
+                  "When pasting text into the template, use Paste > Keep Text Only, then apply the template styles.",
                   "Write in clear English (British or American spelling, used consistently).",
-                  "Use a single-column layout, a readable 11 or 12 pt font, and 1.15 to 1.5 line spacing.",
-                  "Number sections, pages, equations, figures and tables.",
+                  "Number sections, equations, figures and tables.",
                   "Define abbreviations at first use and use SI units.",
                   "Present algorithms as pseudocode and keep long code listings in an appendix or a linked repository.",
                 ]}
               />
-              <P>You do not need to match the journal's final layout - accepted papers are typeset by the editorial office.</P>
+              <P>Submit the completed template as DOCX, or as a PDF saved from Microsoft Word (File &gt; Save As &gt; PDF).</P>
             </Section>
 
             <Section id="references" title="References">

@@ -5,6 +5,7 @@ import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
+import TemplateDownload from "@/components/TemplateDownload";
 import Stack from "@mui/material/Stack";
 import Divider from "@mui/material/Divider";
 import Link from "next/link";
@@ -42,6 +43,7 @@ export default function SubmitPaperPage() {
           </Grid>
           <Grid item xs={12} md={4}>
             <Stack spacing={3} sx={{ position: { md: "sticky" }, top: { md: 100 } }}>
+              <TemplateDownload compact />
               <Paper variant="outlined" sx={{ p: 3 }}>
                 <Typography variant="subtitle1" fontWeight={600} gutterBottom>
                   Before You Submit

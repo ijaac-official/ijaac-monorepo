@@ -44,6 +44,11 @@ export interface TypesetCoverInput {
   publishedDate?: Date;
   /** Optional PNG bytes for the masthead logo. Omitted or invalid = no logo. */
   logoPng?: Uint8Array;
+  /**
+   * The paper was written in the IJAAC Word template, which already leaves
+   * the masthead area empty on page 1 - so page 1 is not scaled down.
+   */
+  usesTemplate?: boolean;
 }
 
 export type TypesetFailureCode = "not-pdf" | "encrypted" | "unreadable" | "invalid-output" | "error";
@@ -165,7 +170,7 @@ async function typeset(originalBytes: Uint8Array, input: TypesetCoverInput) {
   const total = output.getPageCount();
   for (let i = 0; i < total; i++) {
     const page = output.getPage(i);
-    if (i === 0 && fitBelowMasthead(output, page)) drawMasthead(page, fonts, meta, logo);
+    if (i === 0 && (input.usesTemplate || fitBelowMasthead(output, page))) drawMasthead(page, fonts, meta, logo);
     else drawHeader(page, fonts, meta);
     drawFooter(page, fonts, meta, i + 1, total);
   }

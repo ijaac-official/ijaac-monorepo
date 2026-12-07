@@ -148,6 +148,7 @@ export default async function SubmissionDetailPage({ params }: { params: { id: s
               finalPdfName={s.finalPdfName}
               finalPdfUploadedAt={s.finalPdfUploadedAt}
               status={s.status}
+              usesIjaacTemplate={!!s.usesIjaacTemplate}
             />
           </Paper>
 
