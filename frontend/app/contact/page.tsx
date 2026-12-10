@@ -82,9 +82,26 @@ export default function ContactPage() {
                     Email
                   </Typography>
                 </Stack>
-                <Typography variant="body2" color="text.secondary">
-                  ijaac.official@gmail.com
-                </Typography>
+                <Stack spacing={1.25}>
+                  {[
+                    { label: "Editorial Office", email: "ijaac.official@gmail.com" },
+                    { label: "Chief Editor", email: "chiefeditor@ijaac.in" },
+                  ].map((c) => (
+                    <Box key={c.email}>
+                      <Typography variant="caption" color="text.secondary" sx={{ display: "block", fontWeight: 600 }}>
+                        {c.label}
+                      </Typography>
+                      <Typography
+                        component="a"
+                        href={`mailto:${c.email}`}
+                        variant="body2"
+                        sx={{ color: "primary.main", fontWeight: 500, overflowWrap: "anywhere" }}
+                      >
+                        {c.email}
+                      </Typography>
+                    </Box>
+                  ))}
+                </Stack>
               </Paper>
 
               <Paper variant="outlined" sx={{ p: 3 }}>
