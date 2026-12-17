@@ -7,13 +7,14 @@ export function emailLayout(title: string, bodyHtml: string): string {
         <td align="center">
           <table width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;overflow:hidden;">
             <tr>
-              <td style="background:#0d2b4e;padding:20px 32px;">
-                <span style="color:#ffffff;font-size:18px;font-weight:bold;letter-spacing:0.5px;">IJAAC Journal</span>
+              <td style="background:#7a1f2b;padding:18px 32px;border-bottom:3px solid #d4a017;">
+                <span style="color:#ffffff;font-size:17px;font-weight:bold;letter-spacing:0.3px;">International Journal of Applied AI &amp; Computing</span>
+                <span style="color:#f3d27a;font-size:13px;font-weight:bold;"> (IJAAC)</span>
               </td>
             </tr>
             <tr>
               <td style="padding:32px;">
-                <h2 style="margin:0 0 16px;color:#0d2b4e;font-size:20px;">${title}</h2>
+                <h2 style="margin:0 0 16px;color:#7a1f2b;font-size:20px;">${title}</h2>
                 <div style="color:#333333;font-size:14px;line-height:1.6;">${bodyHtml}</div>
               </td>
             </tr>

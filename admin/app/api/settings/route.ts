@@ -26,6 +26,10 @@ export async function PATCH(req: NextRequest) {
     const settings = await updateSettings({
       ...(parsed.data.paperFeeInr !== undefined ? { paperFeeInPaise: parsed.data.paperFeeInr * 100 } : {}),
       ...(parsed.data.bookFeeInr !== undefined ? { bookFeeInPaise: parsed.data.bookFeeInr * 100 } : {}),
+      ...(parsed.data.apcUsd !== undefined ? { apcUsdCents: parsed.data.apcUsd * 100 } : {}),
+      ...(parsed.data.internationalPaymentsEnabled !== undefined
+        ? { internationalPaymentsEnabled: parsed.data.internationalPaymentsEnabled }
+        : {}),
       updatedById,
     });
     return NextResponse.json(settings);

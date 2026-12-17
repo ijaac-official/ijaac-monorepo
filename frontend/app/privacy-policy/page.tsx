@@ -15,6 +15,7 @@ export default function PrivacyPolicyPage() {
       <JsonLd data={breadcrumbJsonLd([{ name: "Privacy Policy", path: "/privacy-policy" }])} />
     <PolicyPage
       title="Privacy Policy"
+      image="/stock/hero-privacy.jpg"
       lastUpdated="13 November 2026"
       sections={[
         {

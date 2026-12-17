@@ -4,14 +4,79 @@ import {
   submissionDecisionTemplate,
   submissionEditorNotificationTemplate,
   submissionReceivedTemplate,
+  type ApcEmailInfo,
 } from "./templates/submission";
+export type { ApcEmailInfo } from "./templates/submission";
 import { certificateEmailTemplate } from "./templates/certificate";
 import { receiptEmailTemplate } from "./templates/receipt";
+import { emailLayout } from "./templates/layout";
 import { loginOtpTemplate } from "./templates/login-otp";
 
 export async function sendLoginOtpEmail(to: string, code: string, ttlMinutes: number): Promise<void> {
   const { subject, html } = loginOtpTemplate(code, ttlMinutes);
   await getTransporter().sendMail({ from: getFromAddress(), to, subject, html });
+}
+
+/** Sends (or re-sends) only the APC payment request for an accepted paper. */
+export async function sendApcPaymentRequestEmail(
+  submission: Submission,
+  apc: { amountLabel: string; payUrl: string; waiverPercent?: number }
+): Promise<void> {
+  const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  await getTransporter().sendMail({
+    from: getFromAddress(),
+    to: submission.correspondingEmail,
+    replyTo: process.env.EDITOR_NOTIFICATION_EMAIL || process.env.GMAIL_USER || undefined,
+    subject: `Article Processing Charge for your accepted article: "${submission.title}"`,
+    html: emailLayout(
+      "Article Processing Charge",
+      `<p>Dear Author,</p>
+       <p>Your article has been accepted for publication in the International Journal of Applied AI &amp; Computing (IJAAC):</p>
+       <p style="font-weight:bold;">${esc(submission.title)}</p>
+       <p>To publish it, please pay the Article Processing Charge (APC) of <b>${esc(apc.amountLabel)}</b>${
+         apc.waiverPercent ? ` (after a ${apc.waiverPercent}% waiver)` : ""
+       } using your secure payment link:</p>
+       <p><a href="${apc.payUrl}" style="background:#7a1f2b;color:#ffffff;padding:11px 22px;text-decoration:none;display:inline-block;font-weight:bold;">Pay the APC securely</a></p>
+       <p style="font-size:12px;color:#666;">If the button does not work, copy this address into your browser:<br/>${esc(apc.payUrl)}</p>
+       <p>Regards,<br/>Editorial Office, IJAAC</p>`
+    ),
+  });
+}
+
+/**
+ * Tells the editorial office (EDITOR_NOTIFICATION_EMAIL) that an accepted
+ * paper's APC has been paid, so it can be published. `warning` flags payments
+ * that need attention (for example one made after the APC was already settled).
+ */
+export async function sendApcPaidEditorNotification(
+  submission: Submission,
+  info: { amountLabel: string; paymentId: string; receiptNumber?: string; warning?: string }
+): Promise<void> {
+  const to = process.env.EDITOR_NOTIFICATION_EMAIL;
+  if (!to) return;
+  const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const admin = (process.env.ADMIN_URL ?? "https://admin.ijaac.in").replace(/\/$/, "");
+  await getTransporter().sendMail({
+    from: getFromAddress(),
+    to,
+    subject: info.warning
+      ? `Check needed: APC payment for "${submission.title}"`
+      : `APC received - ready to publish: "${submission.title}"`,
+    html: emailLayout(
+      info.warning ? "APC Payment - Check Needed" : "APC Received - Ready to Publish",
+      `${info.warning ? `<p style="background:#fff4e5;border-left:3px solid #e65100;padding:10px 14px;"><b>${esc(info.warning)}</b></p>` : ""}
+       <p>The Article Processing Charge has been paid for:</p>
+       <p style="font-weight:bold;">${esc(submission.title)}</p>
+       <table cellpadding="0" cellspacing="0" style="font-size:14px;">
+         <tr><td style="padding:3px 12px 3px 0;color:#8a8f98;">Amount</td><td>${esc(info.amountLabel)}</td></tr>
+         <tr><td style="padding:3px 12px 3px 0;color:#8a8f98;">Razorpay payment</td><td>${esc(info.paymentId)}</td></tr>
+         ${info.receiptNumber ? `<tr><td style="padding:3px 12px 3px 0;color:#8a8f98;">Receipt</td><td>${esc(info.receiptNumber)}</td></tr>` : ""}
+         <tr><td style="padding:3px 12px 3px 0;color:#8a8f98;">Corresponding author</td><td>${esc(submission.correspondingEmail)}</td></tr>
+       </table>
+       <p>${info.warning ? "Please review this paper in the admin panel." : "The paper can now be published from the admin panel."}</p>
+       <p><a href="${admin}/submissions/${submission.id}" style="background:#7a1f2b;color:#ffffff;padding:11px 22px;text-decoration:none;display:inline-block;font-weight:bold;">Open the paper in the admin</a></p>`
+    ),
+  });
 }
 
 export async function sendPaymentReceiptEmail(input: {
@@ -66,9 +131,10 @@ export async function sendSubmissionEditorNotification(submission: Submission): 
 
 export async function sendSubmissionDecisionEmail(
   submission: Submission,
-  status: "APPROVED" | "REJECTED"
+  status: "APPROVED" | "REJECTED",
+  apc?: ApcEmailInfo
 ): Promise<void> {
-  const { subject, html } = submissionDecisionTemplate(submission, status);
+  const { subject, html } = submissionDecisionTemplate(submission, status, apc);
   await getTransporter().sendMail({
     from: getFromAddress(),
     to: submission.correspondingEmail,

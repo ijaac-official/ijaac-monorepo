@@ -31,17 +31,27 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
 import GavelOutlinedIcon from "@mui/icons-material/GavelOutlined";
 import MailOutlineIcon from "@mui/icons-material/MailOutline";
+import EditNoteOutlinedIcon from "@mui/icons-material/EditNoteOutlined";
+import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme, type SxProps, type Theme } from "@mui/material/styles";
 
 type NavLink = { label: string; href: string };
 type NavEntry = (NavLink | { label: string; children: NavLink[] }) & {
   icon?: React.ReactNode;
+  /** Shown only in the mobile drawer. */
+  mobileOnly?: boolean;
 };
 
 /** Desktop nav item: gold bar grows from the centre on hover / keyboard focus / active route. */
 const navItemSx = (active: boolean): SxProps<Theme> => ({
   position: "relative",
+  // Tighter than the theme's 20px button padding so all 7 items, search and
+  // "Submit Paper" fit inside the 1152px lg container without wrapping.
+  px: 1.5,
+  minWidth: 0,
+  whiteSpace: "nowrap",
+  "& .MuiButton-endIcon": { ml: 0.25 },
   "&::after": {
     content: '""',
     position: "absolute",
@@ -63,20 +73,25 @@ const navItemSx = (active: boolean): SxProps<Theme> => ({
   ...(active && { color: "primary.main" }),
 });
 
+/**
+ * Ordered by audience: what a researcher looks for first (how to publish, the
+ * charge, the published research), then the journal itself, then policies.
+ */
 const NAV_ENTRIES: NavEntry[] = [
-  { label: "Home", href: "/", icon: <HomeOutlinedIcon fontSize="small" /> },
-  { label: "Editorial Board", href: "/editorial-board", icon: <Groups2OutlinedIcon fontSize="small" /> },
+  // The logo already links home on desktop, so "Home" only appears in the mobile drawer.
+  { label: "Home", href: "/", icon: <HomeOutlinedIcon fontSize="small" />, mobileOnly: true },
   {
-    label: "About",
-    icon: <InfoOutlinedIcon fontSize="small" />,
+    label: "For Authors",
+    icon: <EditNoteOutlinedIcon fontSize="small" />,
     children: [
-      { label: "About the Journal", href: "/about" },
-      { label: "Reviewers", href: "/reviewers" },
-      { label: "Become a Reviewer", href: "/become-a-reviewer" },
       { label: "Author Guidelines", href: "/author-guidelines" },
-      { label: "FAQ", href: "/faq" },
+      { label: "Paper Template", href: "/author-guidelines/formatting#template" },
+      { label: "Submit Paper", href: "/submit-paper" },
+      { label: "Article Processing Charges (APC)", href: "/apc" },
+      { label: "Peer Review Policy", href: "/peer-review-policy" },
     ],
   },
+  { label: "APC", href: "/apc", icon: <PaymentsOutlinedIcon fontSize="small" /> },
   {
     label: "Publications",
     icon: <ArticleOutlinedIcon fontSize="small" />,
@@ -87,18 +102,39 @@ const NAV_ENTRIES: NavEntry[] = [
       { label: "Books", href: "/books" },
     ],
   },
+  { label: "Editorial Board", href: "/editorial-board", icon: <Groups2OutlinedIcon fontSize="small" /> },
+  {
+    label: "About",
+    icon: <InfoOutlinedIcon fontSize="small" />,
+    children: [
+      { label: "About the Journal", href: "/about" },
+      { label: "Reviewers", href: "/reviewers" },
+      { label: "Join as Board Member / Reviewer", href: "/editorial-board/join" },
+      { label: "FAQ", href: "/faq" },
+    ],
+  },
   {
     label: "Policies",
     icon: <GavelOutlinedIcon fontSize="small" />,
     children: [
+      { label: "Peer Review Policy", href: "/peer-review-policy" },
+      { label: "Publication Ethics & Copyright", href: "/publication-ethics" },
+      { label: "AI Policy", href: "/ai-policy" },
       { label: "Privacy Policy", href: "/privacy-policy" },
       { label: "Terms & Conditions", href: "/terms-and-conditions" },
       { label: "Refund & Cancellation", href: "/refund-policy" },
-      { label: "Publication Ethics & Copyright", href: "/publication-ethics" },
     ],
   },
   { label: "Contact", href: "/contact", icon: <MailOutlineIcon fontSize="small" /> },
 ];
+
+/** True when `href` (hash ignored) is the current page; Author Guidelines also covers its sub-pages. */
+function isLinkActive(pathname: string | null, href: string): boolean {
+  if (!pathname) return false;
+  const path = href.split("#")[0];
+  if (pathname === path) return true;
+  return path === "/author-guidelines" && pathname.startsWith("/author-guidelines/");
+}
 
 function HoverDropdown({ label, children, active }: { label: string; children: NavLink[]; active: boolean }) {
   const pathname = usePathname();
@@ -136,7 +172,7 @@ function HoverDropdown({ label, children, active }: { label: string; children: N
         }}
       >
         {children.map((link) => {
-          const current = pathname === link.href;
+          const current = isLinkActive(pathname, link.href);
           return (
             <Box
               key={link.href}
@@ -226,7 +262,7 @@ export default function Navbar() {
   const [open, setOpen] = React.useState(false);
   const [mobileExpanded, setMobileExpanded] = React.useState<string | null>(null);
 
-  const isChildActive = (children: NavLink[]) => children.some((c) => c.href === pathname);
+  const isChildActive = (children: NavLink[]) => children.some((c) => isLinkActive(pathname, c.href));
 
   return (
     <AppBar position="sticky" color="default" sx={{ bgcolor: "background.paper" }}>
@@ -243,7 +279,7 @@ export default function Navbar() {
           {!isSmall && (
             <>
               <Box sx={{ display: "flex", gap: 0.5 }}>
-                {NAV_ENTRIES.map((entry) =>
+                {NAV_ENTRIES.filter((entry) => !entry.mobileOnly).map((entry) =>
                   "children" in entry ? (
                     <HoverDropdown
                       key={entry.label}
@@ -343,7 +379,7 @@ export default function Navbar() {
                         key={link.href}
                         component={Link}
                         href={link.href}
-                        selected={pathname === link.href}
+                        selected={isLinkActive(pathname, link.href)}
                         sx={{ pl: 7, py: 0.75 }}
                         onClick={() => setOpen(false)}
                       >

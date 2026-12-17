@@ -10,12 +10,13 @@ import PageHero from "@/components/PageHero";
 import JsonLd from "@/components/JsonLd";
 import { breadcrumbJsonLd, faqJsonLd, pageMetadata } from "@/lib/seo";
 import { FAQS } from "@/lib/journal-content";
+import { fillApc, getApcLabels } from "@/lib/apc-labels";
 import { JUSTIFIED_SX } from "@/lib/text";
 
 export const metadata = pageMetadata({
   title: "Frequently Asked Questions",
   description:
-    "Answers for authors and readers of IJAAC: scope, peer review and timelines, open access and CC BY 4.0, the INR 1,200 publication fee, file formats, reference style, AI-tool use and certificates.",
+    "Answers for authors and readers of IJAAC: scope, peer review and timelines, open access and CC BY 4.0, the Article Processing Charge (payable only after acceptance), file formats, reference style, AI-tool use and certificates.",
   path: "/faq",
 });
 
@@ -23,10 +24,14 @@ export const metadata = pageMetadata({
  * Questions are rendered as native <details> elements: open/close works
  * without client JavaScript and every answer stays in the HTML for crawlers.
  */
-export default function FaqPage() {
+export const revalidate = 0;
+
+export default async function FaqPage() {
+  const labels = await getApcLabels();
+  const faqs = FAQS.map((f) => ({ ...f, a: fillApc(f.a, labels) }));
   return (
     <>
-      <JsonLd data={[faqJsonLd(FAQS), breadcrumbJsonLd([{ name: "FAQ", path: "/faq" }])]} />
+      <JsonLd data={[faqJsonLd(faqs), breadcrumbJsonLd([{ name: "FAQ", path: "/faq" }])]} />
       <PageHero
         title="Frequently Asked Questions"
         subtitle="Quick answers about submitting to, publishing in and reading IJAAC."
@@ -34,7 +39,7 @@ export default function FaqPage() {
       />
       <Container maxWidth="md" sx={{ py: 6 }}>
         <Stack spacing={1.5}>
-          {FAQS.map((faq) => (
+          {faqs.map((faq) => (
             <Paper
               key={faq.q}
               variant="outlined"

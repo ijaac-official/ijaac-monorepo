@@ -40,6 +40,20 @@ export interface Submission {
   fileType: string;
   fileSize: number;
 
+  /** Where the corresponding author's institution is - decides the APC (INR or USD). */
+  apcRegion?: ApcRegion;
+  /** Author asked for an APC waiver at submission (World Bank low / lower-middle income economy). */
+  apcWaiverRequest?: { country: string; reason: string; requestedAt: string };
+  /** Waiver granted by the editors: 50 (partial) or 100 (full). */
+  apcWaiverPercent?: number;
+  /** DUE until paid or waived. Unset on papers from before the APC model (they paid at submission). */
+  apcStatus?: ApcStatus;
+  apcUpdatedAt?: string;
+  /** Last time the payment link was emailed. */
+  apcLinkSentAt?: string;
+  /** Recorded when an editor marks the APC as paid outside the website (e.g. bank transfer). */
+  apcOfflinePayment?: { note: string; recordedBy?: string; recordedAt: string };
+
   status: SubmissionStatus;
   reviewComment?: string;
 
@@ -329,8 +343,20 @@ export function couponAppliesTo(scope: CouponScope | undefined, kind: ChargeKind
 }
 
 /** Singleton at data/settings.json */
+export type ApcRegion = "INDIA" | "INTERNATIONAL";
+export type ApcStatus = "DUE" | "PAID" | "WAIVED";
+
 export interface JournalSettings {
+  /** Article Processing Charge for authors at institutions in India (paise). */
   paperFeeInPaise: number;
+  /** Article Processing Charge for authors at institutions outside India (US cents). */
+  apcUsdCents: number;
+  /**
+   * Whether authors outside India can pay the USD APC online (needs Razorpay
+   * international payments). Off by default: the editorial office then sends
+   * payment instructions and records the payment manually.
+   */
+  internationalPaymentsEnabled: boolean;
   bookFeeInPaise: number;
   currency: "INR";
   updatedAt: string;
@@ -388,4 +414,59 @@ export interface BookSubmission {
   decidedAt?: string;
   submittedAt: string;
   updatedAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// "Join IJAAC" applications - editorial board or reviewer panel
+// ---------------------------------------------------------------------------
+
+export type JoinApplicationType = "BOARD" | "REVIEWER";
+export type JoinApplicationStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+/** Profile fields shared by the public application form and the admin board form. */
+export interface JoinProfileFields {
+  name: string;
+  designation: string;
+  department?: string;
+  affiliation: string;
+  country: string;
+  address: string;
+  email: string;
+  phone: string;
+  qualification: string;
+  qualificationInstitution?: string;
+  specialization: string;
+  experienceYears?: number;
+  linkedinUrl?: string;
+  institutionalProfileUrl?: string;
+  googleScholarUrl?: string;
+  scopusUrl?: string;
+  orcid?: string;
+  bio: string;
+  researchInterests: string;
+  publications?: string;
+  awards?: string;
+  memberships?: string;
+  /** Why the applicant wants to join (shown to editors only). */
+  statement: string;
+}
+
+export interface JoinApplication extends JoinProfileFields {
+  id: string;
+  applyAs: JoinApplicationType;
+  status: JoinApplicationStatus;
+  /** Private S3 key of the uploaded photo; copied to a public key on approval. */
+  photoKey?: string;
+  photoType?: string;
+  consentAt: string;
+  submittedAt: string;
+  updatedAt: string;
+  decidedAt?: string;
+  decidedBy?: string;
+  /** Internal note / reason, optionally included in the decline email. */
+  decisionNote?: string;
+  /** Board role given on approval. */
+  approvedRole?: BoardRole;
+  editorialBoardMemberId?: string;
+  reviewerId?: string;
 }

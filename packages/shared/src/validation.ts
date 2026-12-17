@@ -38,6 +38,35 @@ export const submissionFormSchema = z.object({
 
 export type SubmissionFormInput = z.infer<typeof submissionFormSchema>;
 
+/**
+ * Public submission: no payment at submission (the APC is charged only after
+ * acceptance), but the author states the region that sets the APC and may
+ * request a waiver.
+ */
+export const publicSubmissionSchema = submissionFormSchema
+  .extend({
+    apcRegion: z.enum(["INDIA", "INTERNATIONAL"], {
+      errorMap: () => ({ message: "Choose where the corresponding author's institution is located" }),
+    }),
+    apcWaiverRequested: z.boolean().optional(),
+    apcWaiverCountry: z.string().trim().max(80).optional(),
+    apcWaiverReason: z.string().trim().max(1000).optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (!v.apcWaiverRequested) return;
+    if (v.apcRegion !== "INTERNATIONAL") {
+      ctx.addIssue({ code: "custom", path: ["apcWaiverRequested"], message: "Waivers apply to authors at institutions outside India" });
+    }
+    if (!v.apcWaiverCountry || v.apcWaiverCountry.length < 2) {
+      ctx.addIssue({ code: "custom", path: ["apcWaiverCountry"], message: "Enter the country of your institution" });
+    }
+    if (!v.apcWaiverReason || v.apcWaiverReason.length < 20) {
+      ctx.addIssue({ code: "custom", path: ["apcWaiverReason"], message: "Briefly explain your request (at least 20 characters)" });
+    }
+  });
+
+export type PublicSubmissionInput = z.infer<typeof publicSubmissionSchema>;
+
 export const paymentVerificationSchema = z.object({
   razorpay_order_id: z.string().min(1),
   razorpay_payment_id: z.string().min(1),
@@ -208,9 +237,13 @@ export const settingsUpdateSchema = z
   .object({
     paperFeeInr: z.number().int("Use whole rupees").min(1, "Minimum fee is Rs 1").max(500000, "Fee is too large"),
     bookFeeInr: z.number().int("Use whole rupees").min(1, "Minimum fee is Rs 1").max(500000, "Fee is too large"),
+    apcUsd: z.number().int("Use whole dollars").min(1, "Minimum is $1").max(10000, "Fee is too large"),
+    internationalPaymentsEnabled: z.boolean(),
   })
   .partial()
-  .refine((v) => v.paperFeeInr !== undefined || v.bookFeeInr !== undefined, { message: "Nothing to update" });
+  .refine((v) => Object.values(v).some((x) => x !== undefined), {
+    message: "Nothing to update",
+  });
 
 export const MAX_BOOK_COVER_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 /** Largest file that may be sent in a multipart request body when the direct S3 upload fails. */
@@ -245,3 +278,59 @@ export const bookSubmissionDecisionSchema = z.object({
   reviewComment: z.string().trim().max(3000).optional(),
   notify: z.boolean().optional(),
 });
+
+
+// ---------------------------------------------------------------------------
+// Join IJAAC (editorial board / reviewer) applications
+// ---------------------------------------------------------------------------
+const optionalUrl = z.string().trim().url("Enter a full link starting with https://").optional().or(z.literal(""));
+
+export const joinProfileSchema = z.object({
+  name: z.string().trim().min(3, "Enter your full name").max(120),
+  designation: z.string().trim().min(2, "Designation is required").max(150),
+  department: z.string().trim().max(200).optional().or(z.literal("")),
+  affiliation: z.string().trim().min(2, "Institution is required").max(200),
+  country: z.string().trim().min(2, "Country is required").max(80),
+  address: z.string().trim().min(10, "Enter your full postal address").max(400),
+  email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+  phone: z.string().trim().regex(PHONE_REGEX, "Enter a valid mobile number (10-15 digits, optional +country code)"),
+  qualification: z.string().trim().min(2, "Qualification is required").max(150),
+  qualificationInstitution: z.string().trim().max(200).optional().or(z.literal("")),
+  specialization: z.string().trim().min(2, "Specialization is required").max(150),
+  experienceYears: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? undefined : Number(v)),
+    z
+      .number({ required_error: "Enter your years of experience", invalid_type_error: "Enter a number" })
+      .int("Whole years only")
+      .min(0, "Cannot be negative")
+      .max(70, "Enter a realistic number of years")
+  ),
+  linkedinUrl: optionalUrl,
+  institutionalProfileUrl: optionalUrl,
+  googleScholarUrl: optionalUrl,
+  scopusUrl: optionalUrl,
+  orcid: z
+    .string()
+    .trim()
+    .regex(/^(https?:\/\/(www\.)?orcid\.org\/)?\d{4}-\d{4}-\d{4}-\d{3}[\dXx]\/?$/, "Enter an ORCID iD like 0000-0002-1825-0097")
+    .optional()
+    .or(z.literal("")),
+  bio: z.string().trim().min(100, "Please write at least 100 characters").max(3000),
+  researchInterests: z.string().trim().min(3, "Add at least one research interest").max(1000),
+  publications: z.string().trim().max(5000).optional().or(z.literal("")),
+  awards: z.string().trim().max(3000).optional().or(z.literal("")),
+  memberships: z.string().trim().max(3000).optional().or(z.literal("")),
+  statement: z.string().trim().min(30, "Please write at least 30 characters").max(2000),
+});
+
+export const joinApplicationSchema = joinProfileSchema.extend({
+  applyAs: z.enum(["BOARD", "REVIEWER"], { errorMap: () => ({ message: "Choose how you would like to join" }) }),
+  consent: z.literal(true, { errorMap: () => ({ message: "Please confirm the declaration" }) }),
+});
+
+/** Admin edit of a received application: every field optional, same rules. */
+export const joinApplicationUpdateSchema = joinProfileSchema
+  .partial()
+  .extend({ applyAs: z.enum(["BOARD", "REVIEWER"]).optional() });
+
+export type JoinApplicationInput = z.infer<typeof joinApplicationSchema>;

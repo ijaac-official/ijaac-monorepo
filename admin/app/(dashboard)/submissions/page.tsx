@@ -13,8 +13,9 @@ import Stack from "@mui/material/Stack";
 import Button from "@mui/material/Button";
 import AddIcon from "@mui/icons-material/Add";
 import Link from "next/link";
-import { filterSubmissions, listAllSubmissionsRaw, listIssues, type SubmissionFilter } from "@ijaac/data-store";
-import { SUBMISSION_STATUSES, formatInr, type SubmissionStatus } from "@ijaac/shared";
+import { filterSubmissions, getSettings, listAllSubmissionsRaw, listIssues, type SubmissionFilter } from "@ijaac/data-store";
+import { SUBMISSION_STATUSES, apcInfo, formatApc, type ApcInfo, type Submission, type SubmissionStatus } from "@ijaac/shared";
+import Alert from "@mui/material/Alert";
 import SubmissionFilters from "@/components/submissions/SubmissionFilters";
 import VisibilityToggle from "@/components/submissions/VisibilityToggle";
 import { FILTER_KEYS, STATUS_COLORS, STATUS_LABELS, issueLabel, type FilterValues } from "@/components/submissions/meta";
@@ -37,16 +38,37 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
     author: values.author || undefined,
     issueId: values.issue || undefined,
     visibility: values.visibility === "public" || values.visibility === "private" ? values.visibility : undefined,
-    paid: values.paid === "paid" ? true : values.paid === "waived" ? false : undefined,
+
     from: isDate(values.from) ? values.from : undefined,
     to: isDate(values.to) ? values.to : undefined,
   };
 
-  const [allSubmissions, issues] = await Promise.all([
+  const [allSubmissions, issues, settings] = await Promise.all([
     listAllSubmissionsRaw().catch(() => []),
     listIssues().catch(() => []),
+    getSettings(),
   ]);
-  const matching = filterSubmissions(allSubmissions, filter);
+  const apcOf = new Map<string, ApcInfo>(allSubmissions.map((s) => [s.id, apcInfo(s, settings)]));
+  const awaiting = (s: Submission) => s.status === "APPROVED" && apcOf.get(s.id)!.status === "DUE";
+  const ready = (s: Submission) => s.status === "APPROVED" && apcOf.get(s.id)!.status !== "DUE";
+  const apcFilter = (s: Submission) => {
+    const a = apcOf.get(s.id)!;
+    switch (values.paid) {
+      case "awaiting":
+        return awaiting(s);
+      case "ready":
+        return ready(s);
+      case "paid":
+        return a.status === "PAID";
+      case "waived":
+        return a.status === "WAIVED";
+      default:
+        return true;
+    }
+  };
+  const matching = filterSubmissions(allSubmissions, filter).filter(apcFilter);
+  const awaitingCount = allSubmissions.filter(awaiting).length;
+  const readyCount = allSubmissions.filter(ready).length;
   const issueById = new Map(issues.map((i) => [i.id, i]));
 
   const counts: Record<string, number> = { ALL: matching.length };
@@ -71,6 +93,19 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
           Add Paper
         </Button>
       </Stack>
+
+      {(awaitingCount > 0 || readyCount > 0) && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={{ xs: 0.5, sm: 2 }}>
+            <Link href="/submissions?paid=awaiting" style={{ color: "inherit" }}>
+              <b>{awaitingCount}</b> accepted paper{awaitingCount === 1 ? "" : "s"} awaiting APC payment
+            </Link>
+            <Link href="/submissions?paid=ready" style={{ color: "inherit" }}>
+              <b>{readyCount}</b> paid or waived - ready to publish
+            </Link>
+          </Stack>
+        </Alert>
+      )}
 
       <SubmissionFilters
         initial={values}
@@ -106,7 +141,7 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
                 <TableCell>Status</TableCell>
                 <TableCell>Issue</TableCell>
                 <TableCell>Submitted</TableCell>
-                <TableCell>Fee</TableCell>
+                <TableCell>APC</TableCell>
                 <TableCell align="center">Public</TableCell>
               </TableRow>
             </TableHead>
@@ -152,13 +187,7 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
                     </TableCell>
                     <TableCell sx={{ whiteSpace: "nowrap" }}>{new Date(s.submittedAt).toLocaleDateString()}</TableCell>
                     <TableCell sx={{ whiteSpace: "nowrap" }}>
-                      {s.payment ? (
-                        formatInr(s.payment.amountInPaise)
-                      ) : (
-                        <Typography variant="body2" color="text.secondary">
-                          {s.source === "ADMIN" ? "None" : "Waived"}
-                        </Typography>
-                      )}
+                      <ApcCell s={s} a={apcOf.get(s.id)!} />
                     </TableCell>
                     <TableCell align="center">
                       <VisibilityToggle submissionId={s.id} isPublic={s.isPublic !== false} />
@@ -176,5 +205,29 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
         )}
       </Paper>
     </>
+  );
+}
+
+/** APC state for the list: what (if anything) the editors are waiting for. */
+function ApcCell({ s, a }: { s: Submission; a: ApcInfo }) {
+  if (s.status === "REJECTED") return <Typography variant="body2" color="text.secondary">-</Typography>;
+  if (a.status === "PAID") {
+    const amount = s.payment
+      ? formatApc(s.payment.amountInPaise, s.payment.currency === "USD" ? "USD" : "INR")
+      : "offline";
+    return <Chip size="small" color="success" variant="outlined" label={`Paid ${amount}`} />;
+  }
+  if (a.status === "WAIVED") {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        {a.settledReason === "editor-added" ? "None" : "Waived"}
+      </Typography>
+    );
+  }
+  if (s.status === "APPROVED") return <Chip size="small" color="warning" label="Awaiting payment" />;
+  return (
+    <Typography variant="body2" color="text.secondary">
+      {formatApc(a.dueMinor, a.currency)} if accepted
+    </Typography>
   );
 }

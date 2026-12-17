@@ -18,9 +18,10 @@ import VerifiedOutlinedIcon from "@mui/icons-material/VerifiedOutlined";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 
 /**
- * Page banner. Uses a designed on-brand background (gradient + circuit-like
- * dot grid + a large outline icon that matches the page) instead of stock
- * photos, so the banner always fits the content in front of it.
+ * Page banner. Shows a photo that fits the page (from the `image` prop, or the
+ * default for the page icon below) under a brand-colour overlay, with a dot grid
+ * and a gold accent line. Falls back to the gradient and a large outline icon
+ * if no photo is set.
  */
 const ICONS = {
   issue: AutoStoriesOutlinedIcon,
@@ -41,12 +42,31 @@ const ICONS = {
 
 export type PageHeroIcon = keyof typeof ICONS;
 
+/** Default banner photo for each page icon (Unsplash licence). The `image` prop wins. */
+const HERO_IMAGES: Partial<Record<PageHeroIcon, string>> = {
+  issue: "/stock/hero-issue.jpg",
+  contact: "/stock/hero-contact.jpg",
+  reviewers: "/stock/hero-reviewers.jpg",
+  publications: "/stock/hero-publications.jpg",
+  archives: "/stock/hero-archives.jpg",
+  about: "/stock/hero-about.jpg",
+  books: "/stock/hero-books.jpg",
+  review: "/stock/hero-peer-review.jpg",
+  submit: "/stock/hero-submit.jpg",
+  guidelines: "/stock/hero-guidelines.jpg",
+  board: "/stock/editorial-review.jpg",
+  policy: "/stock/hero-policy.jpg",
+  verified: "/stock/hero-payment.jpg",
+  person: "/stock/hero-person.jpg",
+};
+
 export default function PageHero({
   title,
   subtitle,
   icon = "publications",
   image,
   imageAlt = "",
+  action,
 }: {
   title: string;
   subtitle?: string;
@@ -54,8 +74,11 @@ export default function PageHero({
   /** Optional relevant photo, shown under a brand-colour overlay. */
   image?: string;
   imageAlt?: string;
+  /** Optional call-to-action button under the subtitle. */
+  action?: { label: string; href: string };
 }) {
   const Icon = ICONS[icon];
+  const photo = image ?? HERO_IMAGES[icon];
   return (
     <Box
       sx={{
@@ -66,9 +89,9 @@ export default function PageHero({
         background: "linear-gradient(120deg, #4a1017 0%, #7a1f2b 55%, #8f2a37 100%)",
       }}
     >
-      {image && (
+      {photo && (
         <>
-          <Image src={image} alt={imageAlt} fill priority sizes="100vw" style={{ objectFit: "cover", objectPosition: "center 40%" }} />
+          <Image src={photo} alt={imageAlt} fill priority sizes="100vw" style={{ objectFit: "cover", objectPosition: "center 40%" }} />
           <Box
             aria-hidden
             sx={{
@@ -96,7 +119,7 @@ export default function PageHero({
       {/* gold accent line */}
       <Box aria-hidden sx={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 4, bgcolor: "secondary.main" }} />
       {/* page icon */}
-      {!image && (<Box
+      {!photo && (<Box
         aria-hidden
         sx={{
           position: "absolute",
@@ -117,6 +140,31 @@ export default function PageHero({
           <Typography variant="h6" sx={{ opacity: 0.9, maxWidth: 760, fontWeight: 400 }}>
             {subtitle}
           </Typography>
+        )}
+        {action && (
+          <Box
+            component="a"
+            href={action.href}
+            sx={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 1,
+              mt: 3,
+              px: 2.5,
+              py: 1.25,
+              bgcolor: "secondary.main",
+              color: "#3f0c12",
+              fontWeight: 700,
+              fontSize: 15,
+              textDecoration: "none",
+              boxShadow: "0 6px 18px rgba(0,0,0,0.25)",
+              transition: "transform 0.15s, box-shadow 0.15s",
+              "@media (hover: hover)": { "&:hover": { transform: "translateY(-2px)", boxShadow: "0 10px 24px rgba(0,0,0,0.3)" } },
+              "&:focus-visible": { outline: "3px solid #fff", outlineOffset: 3 },
+            }}
+          >
+            {action.label} <span aria-hidden>&rarr;</span>
+          </Box>
         )}
       </Container>
     </Box>

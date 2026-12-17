@@ -4,7 +4,6 @@
  * cannot back up (ISSN, DOI, indexing, impact factor, statistics).
  */
 
-export const PUBLICATION_FEE_INR = "1,200";
 
 export interface ScopeArea {
   title: string;
@@ -130,7 +129,7 @@ export const REVIEW_STEPS: ReviewStep[] = [
   {
     title: "Submission",
     description:
-      "The corresponding author submits the manuscript and metadata through the online form and pays the publication fee. An acknowledgement email confirms receipt.",
+      "The corresponding author submits the manuscript and metadata through the online form. Submission is free; an acknowledgement email confirms receipt.",
   },
   {
     title: "Initial editorial screening",
@@ -194,12 +193,14 @@ export const FAQS: Faq[] = [
     link: { label: "Publication ethics & copyright", href: "/publication-ethics" },
   },
   {
-    q: "What is the publication fee and when is it paid?",
-    a: `The publication fee is INR ${PUBLICATION_FEE_INR}, paid online at the time of submission through our secure payment partner (Razorpay). It covers editorial handling, peer-review coordination, typesetting, online hosting and certificates.`,
+    q: "Is there an Article Processing Charge (APC), and when is it paid?",
+    // {APC_INR} / {APC_USD} are filled from the admin Fees & Charges settings (see lib/apc-labels.ts).
+    a: `Submission and peer review are free. If your paper is accepted, an Article Processing Charge of {APC_INR} (authors at institutions in India) or {APC_USD} (authors at institutions outside India) is payable after acceptance, as explained in the acceptance email. It covers editorial handling, peer-review management, plagiarism screening, production, online publication and hosting. Waivers are available for authors in low-income and lower-middle-income economies.`,
+    link: { label: "Article Processing Charges", href: "/apc" },
   },
   {
-    q: "Is the fee refunded if my paper is rejected or withdrawn?",
-    a: "No. The fee is non-refundable once payment is confirmed, whatever the outcome of screening or review. If you were charged twice for the same submission because of a technical error, write to ijaac.official@gmail.com with your submission ID and payment reference and we will correct it.",
+    q: "Do I pay anything if my paper is rejected or withdrawn?",
+    a: "No. The APC is requested only after acceptance, so nothing is charged for papers that are withdrawn before acceptance, returned at screening or rejected. Once paid, the APC is non-refundable except for duplicate or erroneous payments and the other cases in our refund policy. If you were charged twice by mistake, write to ijaac.official@gmail.com with your submission ID and payment reference and we will correct it.",
     link: { label: "Refund & cancellation policy", href: "/refund-policy" },
   },
   {
@@ -218,7 +219,7 @@ export const FAQS: Faq[] = [
   {
     q: "Can I use ChatGPT or other AI tools when writing my paper?",
     a: "AI tools may be used for tasks such as language editing or code assistance, but their use must be disclosed in the manuscript, and the authors remain fully responsible for the content. AI tools cannot be listed as authors, and must not be used to fabricate data, results, images or references.",
-    link: { label: "AI-tool policy", href: "/author-guidelines#ai-tools" },
+    link: { label: "AI-tool policy", href: "/author-guidelines/ethics#ai-tools" },
   },
   {
     q: "Can I submit a paper that is under review at another journal?",

@@ -5,7 +5,8 @@ import CardGridSkeleton from "@/components/CardGridSkeleton";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
 import Typography from "@mui/material/Typography";
-import { listEditorialBoard } from "@ijaac/data-store";
+import { listEditorialBoard, listReviewers } from "@ijaac/data-store";
+import JoinTeamSection from "@/components/JoinTeamSection";
 import type { EditorialBoardMember } from "@ijaac/shared";
 import BoardMemberCard from "@/components/BoardMemberCard";
 import Box from "@mui/material/Box";
@@ -42,13 +43,17 @@ function SectionTitle({ label, count }: { label: string; count: number }) {
 }
 
 async function EditorialBoardContent() {
-  const members = await listEditorialBoard({ activeOnly: true }).catch(() => []);
+  const [members, reviewers] = await Promise.all([
+    listEditorialBoard({ activeOnly: true }).catch(() => []),
+    listReviewers({ activeOnly: true }).catch(() => []),
+  ]);
   const grouped = members.reduce<Record<string, EditorialBoardMember[]>>((acc, m) => {
     (acc[m.role] ??= []).push(m);
     return acc;
   }, {});
 
   return (
+    <>
     <Container maxWidth="lg" sx={{ py: { xs: 5, md: 7 } }}>
       {Object.entries(ROLE_LABELS).map(([role, label]) => {
         const list = grouped[role];
@@ -75,6 +80,8 @@ async function EditorialBoardContent() {
         </Typography>
       )}
     </Container>
+    <JoinTeamSection members={members} reviewerCount={reviewers.length} />
+    </>
   );
 }
 
@@ -88,6 +95,7 @@ export default function EditorialBoardPage() {
         subtitle="Meet the editors and board members who guide the journal's academic standards."
         icon="board"
         image="/stock/editorial-review.jpg"
+        action={{ label: "Join the Team", href: "#join-ijaac" }}
       />
       <Suspense fallback={<CardGridSkeleton bare count={6} />}>
         <EditorialBoardContent />

@@ -9,8 +9,9 @@ import Box from "@mui/material/Box";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getSubmission, listIssues } from "@ijaac/data-store";
-import { formatInr } from "@ijaac/shared";
+import { apcPayUrl, getSettings, getSubmission, listIssues } from "@ijaac/data-store";
+import { apcInfo, formatApc, formatInr } from "@ijaac/shared";
+import ApcPanel from "@/components/submissions/ApcPanel";
 import DecisionPanel from "@/components/DecisionPanel";
 import ReviewerAssignmentPanel from "@/components/ReviewerAssignmentPanel";
 import CertificateSharePanel from "@/components/CertificateSharePanel";
@@ -30,7 +31,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 export default async function SubmissionDetailPage({ params }: { params: { id: string } }) {
-  const s = await getSubmission(params.id);
+  const [s, settings] = await Promise.all([getSubmission(params.id), getSettings()]);
   if (!s) notFound();
 
   const issues = await listIssues().catch(() => []);
@@ -38,6 +39,7 @@ export default async function SubmissionDetailPage({ params }: { params: { id: s
   const fileUrl = `/api/submissions/${s.id}/file`;
   const isPdf = s.fileType === "application/pdf";
   const isPublic = s.isPublic !== false;
+  const apc = apcInfo(s, settings);
 
   return (
     <>
@@ -176,35 +178,34 @@ export default async function SubmissionDetailPage({ params }: { params: { id: s
             <Row label="Visibility">{isPublic ? "Public" : "Private (hidden from the website)"}</Row>
           </Paper>
 
-          <Paper variant="outlined" sx={{ p: 3, mb: 3 }}>
-            <Typography variant="subtitle1" fontWeight={600} gutterBottom>
-              Payment
-            </Typography>
-            {s.payment ? (
-              <>
-                <Row label="Paid">
-                  {formatInr(s.payment.amountInPaise)}
-                  {s.payment.baseAmountInPaise && s.payment.baseAmountInPaise !== s.payment.amountInPaise
-                    ? ` (of ${formatInr(s.payment.baseAmountInPaise)})`
-                    : ""}
-                </Row>
-                {s.payment.receiptNumber && <Row label="Receipt">{s.payment.receiptNumber}</Row>}
-                <Row label="Razorpay Payment">{s.payment.paymentId}</Row>
-              </>
-            ) : (
-              <Typography variant="body2" color="text.secondary">
-                {s.source === "ADMIN" ? "No payment - entered by an editor." : "No payment - fee waived."}
-              </Typography>
-            )}
-            {s.couponCode && (
-              <Chip
-                label={`${s.couponCode}${s.discountPercent ? ` - ${s.discountPercent}% off` : ""}`}
-                size="small"
-                color="secondary"
-                sx={{ mt: 1, maxWidth: "100%" }}
-              />
-            )}
-          </Paper>
+          <ApcPanel
+            submissionId={s.id}
+            submissionStatus={s.status}
+            status={apc.status}
+            settledReason={apc.settledReason}
+            region={apc.region}
+            baseLabel={formatApc(apc.baseMinor, apc.currency)}
+            dueLabel={formatApc(apc.dueMinor, apc.currency)}
+            waiverPercent={apc.waiverPercent}
+            waiverRequest={s.apcWaiverRequest}
+            payment={
+              s.payment
+                ? {
+                    amountLabel:
+                      s.payment.currency === "USD"
+                        ? formatApc(s.payment.amountInPaise, "USD")
+                        : formatInr(s.payment.amountInPaise),
+                    paymentId: s.payment.paymentId,
+                    receiptNumber: s.payment.receiptNumber,
+                    paidAt: s.payment.paidAt,
+                  }
+                : undefined
+            }
+            offline={s.apcOfflinePayment}
+            linkSentAt={s.apcLinkSentAt}
+            payUrl={apcPayUrl(s.id)}
+            onlinePayment={apc.currency === "INR" || settings.internationalPaymentsEnabled}
+          />
 
           <Paper variant="outlined" sx={{ p: 3 }}>
             <Typography variant="subtitle1" fontWeight={600} gutterBottom>

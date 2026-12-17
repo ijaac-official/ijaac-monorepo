@@ -12,11 +12,17 @@ import Link from "next/link";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import PageHero from "@/components/PageHero";
 import SubmissionForm from "@/components/SubmissionForm";
+import ApcHighlight from "@/components/ApcHighlight";
+import Box from "@mui/material/Box";
+import { formatApc } from "@ijaac/shared";
+import { getSettingsSafe } from "@ijaac/data-store";
+
+export const revalidate = 0;
 
 export const metadata = pageMetadata({
   title: "Submit a Paper",
   description:
-    "Submit your manuscript to IJAAC online: PDF, DOC or DOCX up to 20 MB, 3-10 keywords, and an INR 1,200 publication fee paid securely at submission.",
+    "Submit your manuscript to IJAAC online: PDF, DOC or DOCX up to 20 MB, 3-10 keywords. Free to submit and free peer review - the APC is payable only after acceptance.",
   path: "/submit-paper",
 });
 
@@ -27,7 +33,19 @@ const CHECKLIST = [
   "File is PDF, DOC, or DOCX, under 20 MB",
 ];
 
-export default function SubmitPaperPage() {
+const NEXT_STEPS: { text: string; apc?: boolean }[] = [
+  { text: "Editorial screening within a few days of submission" },
+  { text: "Double-blind peer review by subject-matter reviewers" },
+  { text: "Editorial decision emailed to the corresponding author" },
+  { text: "If accepted, pay the APC - the acceptance email explains how", apc: true },
+  { text: "Publication, with a certificate for every author" },
+];
+
+export default async function SubmitPaperPage() {
+  const settings = await getSettingsSafe();
+  const inr = formatApc(settings.paperFeeInPaise, "INR");
+  const usd = formatApc(settings.apcUsdCents, "USD");
+
   return (
     <>
       <JsonLd data={breadcrumbJsonLd([{ name: "Submit Paper", path: "/submit-paper" }])} />
@@ -37,6 +55,7 @@ export default function SubmitPaperPage() {
         icon="submit"
       />
       <Container maxWidth="lg" sx={{ py: 6 }}>
+        <ApcHighlight inr={inr} usd={usd} />
         <Grid container spacing={5}>
           <Grid item xs={12} md={8}>
             <SubmissionForm />
@@ -70,19 +89,55 @@ export default function SubmitPaperPage() {
                 <Typography variant="subtitle1" fontWeight={600} gutterBottom>
                   What Happens Next
                 </Typography>
-                <Stack spacing={1.5} sx={{ mt: 1 }}>
-                  <Typography variant="body2" color="text.secondary">
-                    1. Editorial screening within a few days of submission
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={JUSTIFIED_SX}>
-                    2. Double-blind peer review by subject-matter reviewers
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={JUSTIFIED_SX}>
-                    3. Editorial decision emailed to the corresponding author
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={JUSTIFIED_SX}>
-                    4. Approved papers receive a certificate of publication
-                  </Typography>
+                <Stack component="ol" spacing={1.5} sx={{ mt: 1, mb: 0, p: 0, listStyle: "none" }}>
+                  {NEXT_STEPS.map((step, i) => (
+                    <Stack
+                      key={step.text}
+                      component="li"
+                      direction="row"
+                      spacing={1.25}
+                      alignItems="flex-start"
+                      sx={
+                        step.apc
+                          ? {
+                              p: 1.25,
+                              mx: -1.25,
+                              borderRadius: "8px",
+                              bgcolor: "rgba(212,160,23,0.12)",
+                              borderLeft: "3px solid #d4a017",
+                            }
+                          : undefined
+                      }
+                    >
+                      <Box
+                        aria-hidden
+                        sx={{
+                          flexShrink: 0,
+                          width: 22,
+                          height: 22,
+                          mt: 0.1,
+                          borderRadius: "999px",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontSize: "0.75rem",
+                          fontWeight: 700,
+                          bgcolor: step.apc ? "secondary.main" : "rgba(122,31,43,0.08)",
+                          color: step.apc ? "#3a2a00" : "primary.main",
+                        }}
+                      >
+                        {i + 1}
+                      </Box>
+                      <Typography
+                        variant="body2"
+                        color={step.apc ? "text.primary" : "text.secondary"}
+                        fontWeight={step.apc ? 600 : 400}
+                        sx={JUSTIFIED_SX}
+                      >
+                        {step.text}
+                      </Typography>
+                    </Stack>
+                  ))}
                 </Stack>
               </Paper>
 

@@ -15,6 +15,7 @@ export default function PublicationEthicsPage() {
       <JsonLd data={breadcrumbJsonLd([{ name: "Publication Ethics", path: "/publication-ethics" }])} />
     <PolicyPage
       title="Publication Ethics & Copyright"
+      image="/stock/hero-ethics.jpg"
       lastUpdated="13 November 2026"
       sections={[
         {
@@ -44,7 +45,7 @@ export default function PublicationEthicsPage() {
         {
           heading: "5. Use of AI Tools",
           body: [
-            "Authors must disclose any use of generative AI tools in preparing the manuscript, data analysis, code or images, stating which tool was used and for what purpose. Authors remain fully responsible for all content. Reviewers and editors must not upload confidential manuscripts to public AI services.",
+            "Authors must disclose any use of generative AI tools in preparing the manuscript, data analysis, code or images, stating which tool was used and for what purpose. Authors remain fully responsible for all content. Reviewers and editors must not upload confidential manuscripts to public AI services. The full rules are set out in the journal's AI Policy (www.ijaac.in/ai-policy).",
           ],
         },
         {

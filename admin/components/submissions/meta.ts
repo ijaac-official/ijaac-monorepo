@@ -42,7 +42,8 @@ export type FilterValues = {
   author: string;
   issue: string;
   visibility: string; // "" | "public" | "private"
-  paid: string; // "" | "paid" | "waived"
+  /** APC filter: "" | "awaiting" (accepted, APC due) | "ready" (accepted, settled, not published) | "paid" | "waived" */
+  paid: string;
   from: string; // YYYY-MM-DD
   to: string;
 };

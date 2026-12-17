@@ -20,6 +20,8 @@ export interface ReceiptInput {
   itemLabel?: string;
   /** Heading above the title. Defaults to "Manuscript". */
   titleLabel?: string;
+  /** Currency of all amounts (minor units: paise or cents). Defaults to INR. */
+  currency?: "INR" | "USD";
 }
 
 const crimson = rgb(0.48, 0.12, 0.17);
@@ -33,6 +35,10 @@ const inr = (paise: number) =>
   `INR ${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export async function generateReceiptPdf(raw: ReceiptInput): Promise<Uint8Array> {
+  const money = (minor: number) =>
+    raw.currency === "USD"
+      ? `USD ${(minor / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      : inr(minor);
   // Payer names / titles may contain characters the standard fonts cannot encode.
   const input: ReceiptInput = {
     ...raw,
@@ -87,7 +93,7 @@ export async function generateReceiptPdf(raw: ReceiptInput): Promise<Uint8Array>
   y -= 26;
 
   page.drawText(input.itemLabel ?? "Manuscript submission & processing fee", { x: M + 8, y, size: 10.5, font: regular, color: ink });
-  drawRight(page, inr(input.baseAmountPaise), width - M - 8, y, regular, 10.5);
+  drawRight(page, money(input.baseAmountPaise), width - M - 8, y, regular, 10.5);
   y -= 20;
 
   if (input.discountPercent && input.couponCode) {
@@ -99,14 +105,14 @@ export async function generateReceiptPdf(raw: ReceiptInput): Promise<Uint8Array>
       font: regular,
       color: ink,
     });
-    drawRight(page, `- ${inr(discount)}`, width - M - 8, y, regular, 10.5);
+    drawRight(page, `- ${money(discount)}`, width - M - 8, y, regular, 10.5);
     y -= 20;
   }
 
   page.drawLine({ start: { x: M, y: y + 8 }, end: { x: width - M, y: y + 8 }, thickness: 0.5, color: gray });
   y -= 8;
   page.drawText("Total Paid", { x: M + 8, y, size: 12, font: bold, color: crimson });
-  drawRight(page, inr(input.amountPaidPaise), width - M - 8, y, bold, 12);
+  drawRight(page, money(input.amountPaidPaise), width - M - 8, y, bold, 12);
   y -= 40;
 
   page.drawText("Payment Details", { x: M, y, size: 10, font: bold, color: gray });

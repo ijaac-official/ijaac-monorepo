@@ -11,7 +11,8 @@ import PageHero from "@/components/PageHero";
 import JsonLd from "@/components/JsonLd";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { PROSE_SX, JUSTIFIED_SX } from "@/lib/text";
-import { ARTICLE_TYPES, PUBLICATION_FEE_INR, REVIEW_STEPS, SCOPE_AREAS } from "@/lib/journal-content";
+import { ARTICLE_TYPES, REVIEW_STEPS, SCOPE_AREAS } from "@/lib/journal-content";
+import { getApcLabels } from "@/lib/apc-labels";
 
 export const metadata = pageMetadata({
   title: "About the Journal - Aims, Scope & Peer Review",
@@ -20,7 +21,7 @@ export const metadata = pageMetadata({
   path: "/about",
 });
 
-const FACTS: [string, string][] = [
+const BASE_FACTS: [string, string][] = [
   ["Full title", "International Journal of Applied AI & Computing"],
   ["Abbreviation", "IJAAC"],
   ["Frequency", "Monthly (12 issues per volume)"],
@@ -29,7 +30,6 @@ const FACTS: [string, string][] = [
   ["Licence", "CC BY 4.0"],
   ["Review", "Double-blind, at least two reviewers"],
   ["Language", "English"],
-  ["Publication fee", `INR ${PUBLICATION_FEE_INR} (non-refundable)`],
   ["Editorial office", "India"],
   ["Email", "ijaac.official@gmail.com"],
 ];
@@ -49,7 +49,14 @@ function SectionTitle({ id, children }: { id?: string; children: React.ReactNode
   );
 }
 
-export default function AboutPage() {
+export const revalidate = 0;
+
+export default async function AboutPage() {
+  const apc = await getApcLabels();
+  const FACTS = [
+    ...BASE_FACTS,
+    ["Article Processing Charge", `${apc.inr} (India) / ${apc.usd} (outside India), after acceptance only`] as [string, string],
+  ];
   return (
     <>
       <JsonLd data={breadcrumbJsonLd([{ name: "About", path: "/about" }])} />

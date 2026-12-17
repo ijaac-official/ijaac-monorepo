@@ -41,6 +41,13 @@ export async function POST(req: NextRequest) {
   const raw = body as Record<string, unknown>;
   const kind: ChargeKind | null = parseChargeKind(raw.kind);
   if (!kind) return NextResponse.json({ error: "Invalid checkout kind" }, { status: 400 });
+  // Papers no longer pay at submission: the APC is charged after acceptance (/api/apc/[id]/order).
+  if (kind === "PAPER") {
+    return NextResponse.json(
+      { error: "Manuscript submission is free. The APC is payable only after acceptance." },
+      { status: 410 }
+    );
+  }
 
   // Pre-validate the full submission metadata (no file contents) before any
   // order exists, so a crafted request cannot open checkout for an empty or

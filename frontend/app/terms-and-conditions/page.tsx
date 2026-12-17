@@ -1,6 +1,7 @@
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import JsonLd from "@/components/JsonLd";
 import PolicyPage from "@/components/PolicyPage";
+import { getApcLabels } from "@/lib/apc-labels";
 
 export const metadata = pageMetadata({
   title: "Terms & Conditions",
@@ -9,12 +10,16 @@ export const metadata = pageMetadata({
   path: "/terms-and-conditions",
 });
 
-export default function TermsPage() {
+export const revalidate = 0;
+
+export default async function TermsPage() {
+  const apc = await getApcLabels();
   return (
     <>
       <JsonLd data={breadcrumbJsonLd([{ name: "Terms & Conditions", path: "/terms-and-conditions" }])} />
     <PolicyPage
       title="Terms & Conditions"
+      image="/stock/hero-terms.jpg"
       lastUpdated="13 November 2026"
       sections={[
         {
@@ -38,7 +43,7 @@ export default function TermsPage() {
         {
           heading: "4. Publication Fee",
           body: [
-            "A publication fee of INR 1,200 is payable online at the time of submission. It covers editorial screening, peer-review coordination, typesetting, hosting and certificates. The fee is non-refundable once payment is confirmed, whatever the outcome of review; see our Refund & Cancellation Policy for how duplicate or erroneous charges are handled.",
+            `Submission and peer review are free. An Article Processing Charge (APC) of ${apc.inr} (authors at institutions in India) or ${apc.usd} (authors at institutions outside India) is payable only after a manuscript is accepted, as set out in the acceptance email. The APC is non-refundable once paid, except as set out in our Refund & Cancellation Policy. Details of what the APC covers and of waivers are on the Article Processing Charges page.`,
           ],
         },
         {

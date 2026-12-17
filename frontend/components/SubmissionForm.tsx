@@ -1,10 +1,9 @@
 "use client";
 
-import SecurePaymentBadge from "@/components/SecurePaymentBadge";
 import * as React from "react";
 import { useFieldArray, useForm, type FieldErrors, type Resolver } from "react-hook-form";
 import { useSnackbar } from "notistack";
-import { formatInr, submissionFormSchema, type SubmissionFormInput } from "@ijaac/shared";
+import { publicSubmissionSchema, type PublicSubmissionInput } from "@ijaac/shared";
 import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
 import Button from "@mui/material/Button";
@@ -22,7 +21,6 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
 import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
-import Script from "next/script";
 import NextLink from "next/link";
 import {
   MAX_MANUSCRIPT_MB,
@@ -32,27 +30,18 @@ import {
 } from "@/app/submit-paper/manuscript-checks";
 import { directUpload, type UploadedRef } from "@/lib/direct-upload";
 
-declare global {
-  interface Window {
-    Razorpay: new (options: Record<string, unknown>) => { open: () => void };
-  }
-}
-
 interface FormValues {
   title: string;
   abstract: string;
   keywordsInput: string;
   correspondingEmail: string;
   correspondingPhone: string;
-  couponCode?: string;
+  apcRegion: "" | "INDIA" | "INTERNATIONAL";
+  apcWaiverRequested: boolean;
+  apcWaiverCountry: string;
+  apcWaiverReason: string;
   consent: boolean;
   authors: { name: string; email: string; affiliation?: string; isCorresponding?: boolean }[];
-}
-
-interface RazorpayResponse {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
 }
 
 const ACCEPT_ATTR = ".pdf,.doc,.docx";
@@ -62,15 +51,6 @@ const KEYWORDS_MIN = 3;
 const KEYWORDS_MAX = 10;
 const FILE_SECTION_ID = "manuscript-file-section";
 
-interface QuoteInfo {
-  baseAmountPaise: number;
-  finalAmountPaise: number;
-  discountPercent: number;
-  couponCode?: string;
-}
-
-class CancelledError extends Error {}
-
 function splitKeywords(input: string | undefined): string[] {
   return (input ?? "")
     .split(/[,;\n]/)
@@ -78,8 +58,10 @@ function splitKeywords(input: string | undefined): string[] {
     .filter(Boolean);
 }
 
-function toPayload(values: FormValues): SubmissionFormInput {
-  return normalizeSubmissionInput({
+function toPayload(values: FormValues): PublicSubmissionInput {
+  const international = values.apcRegion === "INTERNATIONAL";
+  const waiver = international && !!values.apcWaiverRequested;
+  const base = normalizeSubmissionInput({
     title: values.title ?? "",
     abstract: values.abstract ?? "",
     keywords: splitKeywords(values.keywordsInput),
@@ -91,7 +73,14 @@ function toPayload(values: FormValues): SubmissionFormInput {
     })),
     correspondingEmail: values.correspondingEmail ?? "",
     correspondingPhone: values.correspondingPhone ?? "",
-  }) as SubmissionFormInput;
+  }) as Record<string, unknown>;
+  return {
+    ...base,
+    apcRegion: values.apcRegion || undefined,
+    apcWaiverRequested: waiver,
+    apcWaiverCountry: waiver ? values.apcWaiverCountry?.trim() : undefined,
+    apcWaiverReason: waiver ? values.apcWaiverReason?.trim() : undefined,
+  } as PublicSubmissionInput;
 }
 
 /** Writes a nested error like "authors.0.email" into a react-hook-form errors object. */
@@ -110,7 +99,7 @@ function setNestedError(errors: Record<string, unknown>, path: (string | number)
 /** Runs the shared zod schema (the same one the server uses) over the whole form. */
 const formResolver: Resolver<FormValues> = async (values) => {
   const errors: Record<string, unknown> = {};
-  const parsed = submissionFormSchema.safeParse(toPayload(values));
+  const parsed = publicSubmissionSchema.safeParse(toPayload(values));
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
       const [head, ...rest] = issue.path;
@@ -149,6 +138,9 @@ function orderedErrorNames(errors: FieldErrors<FormValues>, authorCount: number)
   }
   push("correspondingEmail", errors.correspondingEmail?.message);
   push("correspondingPhone", errors.correspondingPhone?.message);
+  push("apcRegion", errors.apcRegion?.message);
+  push("apcWaiverCountry", errors.apcWaiverCountry?.message);
+  push("apcWaiverReason", errors.apcWaiverReason?.message);
   return out;
 }
 
@@ -174,24 +166,15 @@ export default function SubmissionForm() {
     "idle"
   );
   const [serverError, setServerError] = React.useState<string | null>(null);
-  const [baseFee, setBaseFee] = React.useState<number | null>(null);
-  const [quoteInfo, setQuoteInfo] = React.useState<QuoteInfo | null>(null);
-  const [couponError, setCouponError] = React.useState<string | null>(null);
-  const [applying, setApplying] = React.useState(false);
-  /**
-   * A verified payment whose submission upload failed. The order is not yet
-   * attached to a submission, so the server accepts it again - the author can
-   * fix the problem and resubmit without paying twice.
-   */
-  const pendingPaymentRef = React.useRef<RazorpayResponse | null>(null);
+  const [prices, setPrices] = React.useState<{ inr: string; usd: string } | null>(null);
   /** The selected file once it has been PUT to S3 (ref null = send it in the body instead). */
   const uploadRef = React.useRef<{ file: File; ref: UploadedRef | null } | null>(null);
   const [uploadPct, setUploadPct] = React.useState<number | null>(null);
 
   React.useEffect(() => {
-    fetch("/api/payment/quote?kind=PAPER")
+    fetch("/api/apc/prices")
       .then((r) => r.json())
-      .then((q) => setBaseFee(q.baseAmountPaise ?? null))
+      .then((p) => p?.inr && setPrices(p))
       .catch(() => undefined);
   }, []);
 
@@ -200,8 +183,6 @@ export default function SubmissionForm() {
     control,
     handleSubmit,
     reset,
-    getValues,
-    setValue,
     watch,
     formState: { errors, isSubmitted },
   } = useForm<FormValues>({
@@ -215,7 +196,10 @@ export default function SubmissionForm() {
       keywordsInput: "",
       correspondingEmail: "",
       correspondingPhone: "",
-      couponCode: "",
+      apcRegion: "",
+      apcWaiverRequested: false,
+      apcWaiverCountry: "",
+      apcWaiverReason: "",
       consent: false,
       authors: [{ name: "", email: "", affiliation: "", isCorresponding: true }],
     },
@@ -226,43 +210,8 @@ export default function SubmissionForm() {
   const abstractLength = (watch("abstract") ?? "").trim().length;
   const keywordCount = splitKeywords(watch("keywordsInput")).length;
 
-  const applyCoupon = async () => {
-    const code = getValues("couponCode")?.trim();
-    setCouponError(null);
-    if (!code) {
-      setQuoteInfo(null);
-      return;
-    }
-    setApplying(true);
-    try {
-      const res = await fetch(`/api/payment/quote?kind=PAPER&coupon=${encodeURIComponent(code)}`);
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setQuoteInfo(null);
-        setCouponError(body?.error ?? "Invalid coupon code");
-        return;
-      }
-      setQuoteInfo(body);
-      enqueueSnackbar(
-        body.finalAmountPaise === 0
-          ? "Coupon applied - no payment needed"
-          : `Coupon applied - ${body.discountPercent}% off`,
-        { variant: "success" }
-      );
-    } catch {
-      setCouponError("Could not check the coupon, please try again");
-    } finally {
-      setApplying(false);
-    }
-  };
-
-  const removeCoupon = () => {
-    setValue("couponCode", "");
-    setQuoteInfo(null);
-    setCouponError(null);
-  };
-
-  const payable = quoteInfo?.finalAmountPaise ?? baseFee;
+  const apcRegion = watch("apcRegion");
+  const waiverRequested = watch("apcWaiverRequested");
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.target;
@@ -331,7 +280,7 @@ export default function SubmissionForm() {
     }
 
     const payload = toPayload(values);
-    const parsed = submissionFormSchema.safeParse(payload);
+    const parsed = publicSubmissionSchema.safeParse(payload);
     if (!parsed.success) {
       // Should not happen (the resolver ran the same schema), but never proceed to checkout.
       enqueueSnackbar(parsed.error.issues[0]?.message ?? "Please check the form for errors.", {
@@ -341,13 +290,10 @@ export default function SubmissionForm() {
     }
 
     setStatus("submitting");
-    const couponCode = values.couponCode?.trim() || undefined;
 
-    const submit = async (extra: { payment?: RazorpayResponse; couponCode?: string }) => {
+    const submit = async () => {
       const formData = new FormData();
       formData.append("payload", JSON.stringify(parsed.data));
-      if (extra.payment) formData.append("payment", JSON.stringify(extra.payment));
-      if (extra.couponCode) formData.append("couponCode", extra.couponCode);
       const uploaded = uploadRef.current?.file === file ? uploadRef.current.ref : null;
       if (uploaded) {
         formData.append("fileKey", uploaded.key);
@@ -364,16 +310,6 @@ export default function SubmissionForm() {
       }
     };
 
-    const finish = () => {
-      pendingPaymentRef.current = null;
-      setStatus("success");
-      reset();
-      setFile(null);
-      setQuoteInfo(null);
-      enqueueSnackbar("Manuscript submitted successfully", { variant: "success" });
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    };
-
     try {
       // Upload the manuscript straight to S3 first (presigned PUT). If that fails
       // and the file is small, it is sent in the request body instead.
@@ -386,96 +322,18 @@ export default function SubmissionForm() {
           setUploadPct(null);
         }
       }
-      const uploadedRef = uploadRef.current?.ref ?? null;
-
-      // Already paid in an earlier attempt whose upload failed: reuse that payment.
-      if (pendingPaymentRef.current) {
-        await submit({ payment: pendingPaymentRef.current });
-        finish();
-        return;
-      }
-
-      // Server-side pre-validation of all metadata happens inside create-order,
-      // so no order is ever created for an incomplete submission.
-      const orderRes = await fetch("/api/payment/create-order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind: "PAPER",
-          couponCode,
-          consent: true,
-          submission: parsed.data,
-          file: {
-            name: file.name,
-            size: file.size,
-            type: file.type,
-            ...(uploadedRef ? { key: uploadedRef.key, token: uploadedRef.token } : {}),
-          },
-        }),
-      });
-      if (!orderRes.ok) {
-        const body = await orderRes.json().catch(() => ({}));
-        throw new Error(typeof body?.error === "string" ? body.error : "Could not start checkout");
-      }
-      const order = await orderRes.json();
-
-      // 100% coupon: nothing to charge, so skip Razorpay entirely.
-      if (order.free) {
-        await submit({ couponCode });
-        finish();
-        return;
-      }
-
-      if (typeof window.Razorpay !== "function") {
-        throw new Error("The payment gateway is still loading. Please try again in a moment.");
-      }
-
-      await new Promise<void>((resolve, reject) => {
-        const checkout = new window.Razorpay({
-          key: order.keyId,
-          order_id: order.orderId,
-          amount: order.amount,
-          currency: order.currency,
-          name: "IJAAC Journal",
-          description: order.couponCode
-            ? `Manuscript submission fee (${order.discountPercent}% off)`
-            : "Manuscript submission fee",
-          prefill: {
-            email: parsed.data.correspondingEmail,
-            contact: parsed.data.correspondingPhone,
-          },
-          theme: { color: "#7a1f2b" },
-          handler: async (response: RazorpayResponse) => {
-            pendingPaymentRef.current = response;
-            try {
-              await submit({ payment: response });
-              resolve();
-            } catch (err) {
-              reject(err);
-            }
-          },
-          modal: {
-            ondismiss: () => reject(new CancelledError("Payment was cancelled")),
-          },
-        });
-        checkout.open();
-      });
-
-      finish();
+      await submit();
+      setStatus("success");
+      reset();
+      setFile(null);
+      enqueueSnackbar("Manuscript submitted successfully", { variant: "success" });
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       setStatus("error");
-      if (err instanceof CancelledError) {
-        setServerError(null);
-        enqueueSnackbar("Payment was cancelled. Your details are still here.", { variant: "warning" });
-        return;
-      }
       // The stored upload may have been consumed or rejected - upload afresh on retry.
       uploadRef.current = null;
       const message = err instanceof Error ? err.message : "Submission failed";
-      const paidNote = pendingPaymentRef.current
-        ? " Your payment was received - fix the issue and submit again; you will not be charged twice."
-        : "";
-      setServerError(message + paidNote);
+      setServerError(message);
       enqueueSnackbar(message, { variant: "error" });
     }
   };
@@ -484,7 +342,8 @@ export default function SubmissionForm() {
     return (
       <Alert severity="success" sx={{ fontSize: "1rem" }}>
         Your manuscript has been submitted successfully. A confirmation email has been sent to
-        the corresponding author. Our editorial team will contact you with a decision.
+        the corresponding author. Our editorial team will contact you with a decision. No payment is
+        due now - if your paper is accepted, the acceptance email explains how to pay the APC.
       </Alert>
     );
   }
@@ -499,7 +358,6 @@ export default function SubmissionForm() {
       onSubmit={handleSubmit(onValid, reportInvalid)}
       sx={{ maxWidth: 820 }}
     >
-      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" />
       <Stack spacing={3}>
         {serverError && <Alert severity="error">{serverError}</Alert>}
 
@@ -716,76 +574,130 @@ export default function SubmissionForm() {
         </Paper>
 
         <Paper variant="outlined" sx={{ p: 2.5 }}>
-          <Typography variant="subtitle1" fontWeight={600} gutterBottom>
-            Order Summary
-          </Typography>
-
-          <Stack direction="row" spacing={1} alignItems="flex-start" sx={{ mb: 2 }}>
-            <TextField
-              label="Coupon Code (optional)"
-              size="small"
-              {...register("couponCode")}
-              onChange={(e) => {
-                setValue("couponCode", e.target.value.toUpperCase());
-                if (quoteInfo) setQuoteInfo(null);
-                setCouponError(null);
+          <Stack
+            direction="row"
+            spacing={1}
+            useFlexGap
+            flexWrap="wrap"
+            alignItems="center"
+            justifyContent="space-between"
+            sx={{ mb: 1.5 }}
+          >
+            <Typography variant="subtitle1" fontWeight={600}>
+              Article Processing Charge (APC)
+            </Typography>
+            <Box
+              component="span"
+              sx={{
+                px: 1.25,
+                py: 0.4,
+                borderRadius: "999px",
+                bgcolor: "secondary.main",
+                color: "#3a2a00",
+                fontSize: "0.75rem",
+                fontWeight: 700,
+                letterSpacing: 0.3,
+                whiteSpace: "nowrap",
               }}
-              error={!!couponError}
-              helperText={couponError ?? undefined}
-              disabled={!!quoteInfo}
-              sx={{ flex: 1 }}
-            />
-            {quoteInfo ? (
-              <Button variant="outlined" onClick={removeCoupon} sx={{ height: 40 }}>
-                Remove
-              </Button>
-            ) : (
-              <Button
-                variant="outlined"
-                onClick={applyCoupon}
-                disabled={applying}
-                sx={{ height: 40 }}
-              >
-                {applying ? <CircularProgress size={18} /> : "Apply"}
-              </Button>
-            )}
-          </Stack>
-
-          <Stack spacing={0.75}>
-            <Stack direction="row" justifyContent="space-between">
-              <Typography variant="body2" color="text.secondary">
-                Submission fee
-              </Typography>
-              <Typography variant="body2">{baseFee != null ? formatInr(baseFee) : "-"}</Typography>
-            </Stack>
-            {quoteInfo && quoteInfo.discountPercent > 0 && (
-              <Stack direction="row" justifyContent="space-between">
-                <Typography variant="body2" color="success.main">
-                  Coupon {quoteInfo.couponCode} ({quoteInfo.discountPercent}% off)
-                </Typography>
-                <Typography variant="body2" color="success.main">
-                  - {formatInr(quoteInfo.baseAmountPaise - quoteInfo.finalAmountPaise)}
-                </Typography>
-              </Stack>
-            )}
-            <Stack
-              direction="row"
-              justifyContent="space-between"
-              sx={{ pt: 1, mt: 0.5, borderTop: 1, borderColor: "divider" }}
             >
-              <Typography variant="subtitle1" fontWeight={700}>
-                Total
-              </Typography>
-              <Typography variant="subtitle1" fontWeight={700} color="primary.main">
-                {payable != null ? formatInr(payable) : "-"}
-              </Typography>
-            </Stack>
+              Payable only after acceptance
+            </Box>
           </Stack>
+          <Alert severity="success" variant="outlined" sx={{ mb: 2 }}>
+            <b>Nothing to pay today.</b> If your paper is accepted, the acceptance email explains how to pay the
+            APC.
+          </Alert>
+          <Typography variant="body2" fontWeight={600} gutterBottom>
+            The corresponding author&apos;s institution is located: *
+          </Typography>
+          <Box
+            role="radiogroup"
+            aria-label="Institution location"
+            sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1.5 }}
+          >
+            {[
+              { value: "INDIA" as const, title: "In India", price: prices?.inr ?? "\u20b92,999" },
+              { value: "INTERNATIONAL" as const, title: "Outside India", price: prices?.usd ?? "$99 USD" },
+            ].map((o) => {
+              const selected = apcRegion === o.value;
+              return (
+                <Box
+                  key={o.value}
+                  component="label"
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1.25,
+                    p: 1.5,
+                    cursor: "pointer",
+                    border: "2px solid",
+                    borderColor: selected ? "primary.main" : errors.apcRegion ? "error.main" : "divider",
+                    borderRadius: "8px",
+                    bgcolor: selected ? "rgba(122,31,43,0.04)" : "background.paper",
+                  }}
+                >
+                  <input
+                    type="radio"
+                    value={o.value}
+                    {...register("apcRegion")}
+                    style={{ accentColor: "#7a1f2b", width: 18, height: 18 }}
+                  />
+                  <Box>
+                    <Typography variant="body2" fontWeight={700}>
+                      {o.title}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      APC if accepted: <b>{o.price}</b>
+                    </Typography>
+                  </Box>
+                </Box>
+              );
+            })}
+          </Box>
+          {errors.apcRegion?.message && <FormHelperText error>{errors.apcRegion.message}</FormHelperText>}
+
+          {apcRegion === "INTERNATIONAL" && (
+            <Box sx={{ mt: 2 }}>
+              <FormControlLabel
+                control={<Checkbox {...register("apcWaiverRequested")} checked={!!waiverRequested} />}
+                label={
+                  <Typography variant="body2">
+                    Request an APC waiver (authors in low-income or lower-middle-income economies, as classified by the
+                    World Bank)
+                  </Typography>
+                }
+              />
+              {waiverRequested && (
+                <Stack spacing={2} sx={{ mt: 1 }}>
+                  <TextField
+                    label="Country of the corresponding author's institution"
+                    size="small"
+                    {...register("apcWaiverCountry")}
+                    error={!!errors.apcWaiverCountry}
+                    helperText={errors.apcWaiverCountry?.message}
+                    fullWidth
+                  />
+                  <TextField
+                    label="Reason for the waiver request"
+                    size="small"
+                    multiline
+                    minRows={2}
+                    {...register("apcWaiverReason")}
+                    error={!!errors.apcWaiverReason}
+                    helperText={errors.apcWaiverReason?.message ?? "The editors decide waivers independently of the peer review outcome."}
+                    fullWidth
+                  />
+                </Stack>
+              )}
+            </Box>
+          )}
 
           <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1.5 }}>
-            {payable === 0
-              ? "Your coupon covers the full fee - no payment needed."
-              : "Your manuscript is uploaded securely first, then you pay via Razorpay. A receipt is emailed after payment. Fees are non-refundable."}
+            See{" "}
+            <MuiLink component={NextLink} href="/apc" target="_blank">
+              Article Processing Charges
+            </MuiLink>{" "}
+            for what the APC covers, waivers and payment methods.
           </Typography>
         </Paper>
 
@@ -799,9 +711,10 @@ export default function SubmissionForm() {
                 <MuiLink component={NextLink} href="/terms-and-conditions" target="_blank">
                   Terms and Conditions
                 </MuiLink>{" "}
-                and understand the submission fee is{" "}
+                and understand that the Article Processing Charge is payable only if the paper is
+                accepted, under the{" "}
                 <MuiLink component={NextLink} href="/refund-policy" target="_blank">
-                  non-refundable
+                  Refund &amp; Cancellation Policy
                 </MuiLink>
                 .
               </Typography>
@@ -825,18 +738,9 @@ export default function SubmissionForm() {
           {uploadPct !== null
             ? `Uploading manuscript... ${uploadPct}%`
             : submitting
-            ? "Processing..."
-            : pendingPaymentRef.current
-              ? "Retry Submission (already paid)"
-              : payable === 0
-                ? "Submit Manuscript"
-                : `Proceed to Pay${payable != null ? ` ${formatInr(payable)}` : ""}`}
+              ? "Submitting..."
+              : "Submit Manuscript"}
         </Button>
-        {payable !== 0 && (
-          <Box sx={{ display: "flex", justifyContent: "center" }}>
-            <SecurePaymentBadge />
-          </Box>
-        )}
       </Stack>
     </Box>
   );

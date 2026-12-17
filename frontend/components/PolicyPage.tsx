@@ -12,14 +12,17 @@ export default function PolicyPage({
   title,
   lastUpdated,
   sections,
+  image,
 }: {
   title: string;
   lastUpdated: string;
   sections: PolicySection[];
+  /** Optional banner photo; defaults to the generic policy photo. */
+  image?: string;
 }) {
   return (
     <>
-      <PageHero title={title} icon="policy" />
+      <PageHero title={title} icon="policy" image={image} />
       <Container maxWidth="md" sx={{ py: 6 }}>
         <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 4 }}>
           Last updated: {lastUpdated}

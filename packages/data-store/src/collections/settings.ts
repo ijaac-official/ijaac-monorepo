@@ -1,12 +1,12 @@
-import type { JournalSettings } from "@ijaac/shared";
+import { DEFAULT_APC_USD_CENTS, type JournalSettings } from "@ijaac/shared";
 import { readSingleton, updateSingleton } from "../json-store";
 
 const NAME = "settings";
 
 /** Default book publication fee when neither settings.json nor BOOK_FEE_INR is set: Rs 5,999. */
 export const DEFAULT_BOOK_FEE_PAISE = 599900;
-/** Default paper submission fee when neither settings.json nor SUBMISSION_FEE_INR is set: Rs 1,200. */
-export const DEFAULT_PAPER_FEE_PAISE = 120000;
+/** Default APC (India) when neither settings.json nor SUBMISSION_FEE_INR is set: Rs 2,999. */
+export const DEFAULT_PAPER_FEE_PAISE = 299900;
 
 function envPaise(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -22,6 +22,8 @@ export function defaultSettings(): JournalSettings {
   return {
     paperFeeInPaise: envPaise("SUBMISSION_FEE_INR", DEFAULT_PAPER_FEE_PAISE),
     bookFeeInPaise: envPaise("BOOK_FEE_INR", DEFAULT_BOOK_FEE_PAISE),
+    apcUsdCents: envPaise("APC_USD", DEFAULT_APC_USD_CENTS),
+    internationalPaymentsEnabled: false,
     currency: "INR",
     updatedAt: new Date(0).toISOString(),
   };
@@ -38,6 +40,8 @@ export async function getSettings(): Promise<JournalSettings> {
   return {
     paperFeeInPaise: validFee(stored.paperFeeInPaise) ? stored.paperFeeInPaise : defaults.paperFeeInPaise,
     bookFeeInPaise: validFee(stored.bookFeeInPaise) ? stored.bookFeeInPaise : defaults.bookFeeInPaise,
+    apcUsdCents: validFee(stored.apcUsdCents) ? stored.apcUsdCents : defaults.apcUsdCents,
+    internationalPaymentsEnabled: stored.internationalPaymentsEnabled === true,
     currency: "INR",
     updatedAt: stored.updatedAt ?? defaults.updatedAt,
     updatedById: stored.updatedById,
@@ -55,9 +59,11 @@ export async function getSettingsSafe(): Promise<JournalSettings> {
 }
 
 export async function updateSettings(
-  patch: Partial<Pick<JournalSettings, "paperFeeInPaise" | "bookFeeInPaise">> & { updatedById?: string }
+  patch: Partial<Pick<JournalSettings, "paperFeeInPaise" | "bookFeeInPaise" | "apcUsdCents" | "internationalPaymentsEnabled">> & {
+    updatedById?: string;
+  }
 ): Promise<JournalSettings> {
-  for (const v of [patch.paperFeeInPaise, patch.bookFeeInPaise]) {
+  for (const v of [patch.paperFeeInPaise, patch.bookFeeInPaise, patch.apcUsdCents]) {
     if (v !== undefined && !validFee(v)) throw new Error("Fees must be whole paise amounts of at least Rs 1");
   }
   const defaults = defaultSettings();
@@ -69,6 +75,8 @@ export async function updateSettings(
         patch.paperFeeInPaise ?? (validFee(base.paperFeeInPaise) ? base.paperFeeInPaise : defaults.paperFeeInPaise),
       bookFeeInPaise:
         patch.bookFeeInPaise ?? (validFee(base.bookFeeInPaise) ? base.bookFeeInPaise : defaults.bookFeeInPaise),
+      apcUsdCents: patch.apcUsdCents ?? (validFee(base.apcUsdCents) ? base.apcUsdCents : defaults.apcUsdCents),
+      internationalPaymentsEnabled: patch.internationalPaymentsEnabled ?? base.internationalPaymentsEnabled === true,
       currency: "INR",
       updatedAt: new Date().toISOString(),
       updatedById: patch.updatedById ?? base.updatedById,

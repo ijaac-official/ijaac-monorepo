@@ -135,13 +135,15 @@ export default function SubmissionFilters({
         <Grid item xs={6} sm={3} md={2}>
           <TextField
             select
-            label="Payment"
+            label="APC"
             size="small"
             fullWidth
             value={values.paid}
             onChange={(e) => setNow("paid", e.target.value)}
           >
             <MenuItem value="">Any</MenuItem>
+            <MenuItem value="awaiting">Accepted - awaiting APC</MenuItem>
+            <MenuItem value="ready">APC settled - ready to publish</MenuItem>
             <MenuItem value="paid">Paid</MenuItem>
             <MenuItem value="waived">Waived / none</MenuItem>
           </TextField>

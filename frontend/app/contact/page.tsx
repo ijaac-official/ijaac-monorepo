@@ -28,7 +28,7 @@ export const metadata = pageMetadata({
 const FAQS = [
   { q: "How long does review take?", a: "Most authors receive an initial decision within a few weeks." },
   { q: "Can I check my submission status?", a: "Email us with your submission ID for an update." },
-  { q: "What's the submission fee for?", a: "See our Refund & Cancellation Policy for details." },
+  { q: "Is there a fee to submit?", a: "No. Submission is free; an Article Processing Charge is payable only after acceptance - see the APC page." },
 ];
 
 export default function ContactPage() {

@@ -1,8 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { decisionSchema, type Issue } from "@ijaac/shared";
-import { decideSubmission, getIssue, getSubmission, nextArticleNumber, updateSubmission } from "@ijaac/data-store";
+import { apcInfo, decisionSchema, formatApc, type Issue } from "@ijaac/shared";
+import {
+  apcPayUrl,
+  decideSubmission,
+  getIssue,
+  getSettings,
+  getSubmission,
+  nextArticleNumber,
+  updateSubmission,
+} from "@ijaac/data-store";
 import { sendSubmissionDecisionEmail } from "@ijaac/email";
 import { sendCertificatesAndPaper, type SendResult } from "../certificates/_lib";
 import { WORD_FILE_MESSAGE, buildTypesetPublishedPdf, hasPdfSource, type TypesettingReport } from "@/lib/publish";
@@ -42,6 +50,19 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   // journal masthead/footer, and authors must receive a proper PDF.
   if (parsed.data.status === "PUBLISHED" && !(await hasPdfSource(existing))) {
     return NextResponse.json({ error: WORD_FILE_MESSAGE, code: "NEEDS_FINAL_PDF" }, { status: 422 });
+  }
+
+  // Accepted papers are published only once the Article Processing Charge is paid or waived.
+  const settings = await getSettings();
+  if (parsed.data.status === "PUBLISHED" && existing.status !== "PUBLISHED" && apcInfo(existing, settings).status === "DUE") {
+    return NextResponse.json(
+      {
+        error:
+          "The Article Processing Charge has not been paid yet. Wait for the author's payment, or record it in the APC panel (mark as paid / waive) before publishing.",
+        code: "APC_DUE",
+      },
+      { status: 422 }
+    );
   }
 
   if (parsed.data.status === "PUBLISHED") {
@@ -88,8 +109,24 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     updated = await updateSubmission(params.id, { publishedFileKey: undefined });
   }
 
-  if (parsed.data.status === "APPROVED" || parsed.data.status === "REJECTED") {
-    await sendSubmissionDecisionEmail(updated, parsed.data.status).catch((err) => {
+  if (parsed.data.status === "APPROVED") {
+    // The acceptance email carries the APC payment link (or says no payment is needed).
+    const apc = apcInfo(updated, settings);
+    await sendSubmissionDecisionEmail(updated, "APPROVED", {
+      status: apc.status,
+      amountLabel: formatApc(apc.dueMinor, apc.currency),
+      payUrl: apcPayUrl(updated.id),
+      waiverPercent: apc.waiverPercent || undefined,
+      manual: apc.currency === "USD" && !settings.internationalPaymentsEnabled,
+    })
+      .then(async () => {
+        if (apc.status === "DUE") updated = await updateSubmission(params.id, { apcLinkSentAt: new Date().toISOString() });
+      })
+      .catch((err) => {
+        console.error("Decision email failed", err);
+      });
+  } else if (parsed.data.status === "REJECTED") {
+    await sendSubmissionDecisionEmail(updated, "REJECTED").catch((err) => {
       console.error("Decision email failed", err);
     });
   }

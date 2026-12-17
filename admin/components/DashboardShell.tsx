@@ -22,6 +22,7 @@ import DashboardIcon from "@mui/icons-material/Dashboard";
 import DescriptionIcon from "@mui/icons-material/Description";
 import MenuBookIcon from "@mui/icons-material/MenuBook";
 import PeopleIcon from "@mui/icons-material/People";
+import PersonAddAlt1Icon from "@mui/icons-material/PersonAddAlt1";
 import Groups2Icon from "@mui/icons-material/Groups2";
 import CollectionsBookmarkIcon from "@mui/icons-material/CollectionsBookmark";
 import WorkspacePremiumIcon from "@mui/icons-material/WorkspacePremium";
@@ -45,6 +46,7 @@ const NAV_ITEMS = [
   { label: "Reviewers", href: "/reviewers", icon: <PeopleIcon /> },
   { label: "Reviewer Applications", href: "/reviewers/applications", icon: <HowToRegIcon /> },
   { label: "Editorial Board", href: "/editorial-board", icon: <Groups2Icon /> },
+  { label: "Join Applications", href: "/join-applications", icon: <PersonAddAlt1Icon /> },
   { label: "Certificates", href: "/certificates", icon: <WorkspacePremiumIcon /> },
   { label: "Promotions", href: "/promotions", icon: <LocalOfferIcon /> },
   { label: "Payments", href: "/payments", icon: <QrCode2Icon /> },

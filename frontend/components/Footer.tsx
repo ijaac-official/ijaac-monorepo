@@ -12,17 +12,15 @@ import ScheduleIcon from "@mui/icons-material/Schedule";
 import SecurePaymentBadge from "@/components/SecurePaymentBadge";
 import { PUBLISHER, publisherAddress } from "@ijaac/shared";
 
-/** Mirrors every link in the header navigation. */
+/** Mirrors the header navigation groups (each link listed once). */
 const COLUMNS: { title: string; links: [string, string][] }[] = [
   {
-    title: "Journal",
+    title: "For Authors",
     links: [
-      ["About the Journal", "/about"],
-      ["Editorial Board", "/editorial-board"],
-      ["Reviewers", "/reviewers"],
-      ["Become a Reviewer", "/become-a-reviewer"],
       ["Author Guidelines", "/author-guidelines"],
-      ["FAQ", "/faq"],
+      ["Paper Template", "/author-guidelines/formatting#template"],
+      ["Submit Paper", "/submit-paper"],
+      ["Article Processing Charges (APC)", "/apc"],
     ],
   },
   {
@@ -32,17 +30,28 @@ const COLUMNS: { title: string; links: [string, string][] }[] = [
       ["All Publications", "/publications"],
       ["Archives", "/archives"],
       ["Books", "/books"],
-      ["Submit Paper", "/submit-paper"],
+    ],
+  },
+  {
+    title: "Journal",
+    links: [
+      ["About the Journal", "/about"],
+      ["Editorial Board", "/editorial-board"],
+      ["Reviewers", "/reviewers"],
+      ["Join as Board Member / Reviewer", "/editorial-board/join"],
+      ["FAQ", "/faq"],
+      ["Contact Us", "/contact"],
     ],
   },
   {
     title: "Policies",
     links: [
+      ["Peer Review Policy", "/peer-review-policy"],
+      ["Publication Ethics & Copyright", "/publication-ethics"],
+      ["AI Policy", "/ai-policy"],
       ["Privacy Policy", "/privacy-policy"],
       ["Terms & Conditions", "/terms-and-conditions"],
       ["Refund & Cancellation", "/refund-policy"],
-      ["Publication Ethics & Copyright", "/publication-ethics"],
-      ["Contact Us", "/contact"],
     ],
   },
 ];
@@ -93,7 +102,7 @@ export default function Footer() {
           </Grid>
 
           {COLUMNS.map((col) => (
-            <Grid item xs={6} sm={4} md={8 / 3} key={col.title}>
+            <Grid item xs={6} sm={3} md={2} key={col.title}>
               <Typography
                 variant="overline"
                 sx={{ color: "secondary.main", fontWeight: 700, letterSpacing: 1.2, display: "block", mb: 1 }}
